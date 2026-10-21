@@ -144,6 +144,15 @@ export const CreateCommentResponse = zod.object({
 
 
 /**
+ * @summary Get the authenticated account's Studio access
+ */
+export const GetStudioAuthStatusResponse = zod.object({
+  "isMember": zod.boolean(),
+  "role": zod.string().nullable()
+})
+
+
+/**
  * @summary Get Studio dashboard summary
  */
 export const GetStudioSummaryResponse = zod.object({

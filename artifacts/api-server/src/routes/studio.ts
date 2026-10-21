@@ -1,5 +1,6 @@
 import { Router, type IRouter } from "express";
-import { and, asc, desc, eq, ne, sql } from "drizzle-orm";
+import { clerkClient } from "@clerk/express";
+import { and, asc, desc, eq, isNull, ne, sql } from "drizzle-orm";
 import { db, articlesTable, commentsTable, moderationReportsTable, monetizationPlansTable, showsTable, studioSettingsTable, studioUsersTable, analyticsDailyTable, videosTable } from "@workspace/db";
 import {
   CreateStudioArticleBody,
@@ -12,6 +13,7 @@ import {
   DeleteStudioShowParams,
   DeleteStudioVideoParams,
   GetStudioAnalyticsResponse,
+  GetStudioAuthStatusResponse,
   GetStudioLiveResponse,
   GetStudioMonetizationResponse,
   GetStudioSettingsResponse,
@@ -47,8 +49,82 @@ import {
   UpdateStudioVideoParams,
   UpdateStudioVideoResponse,
 } from "@workspace/api-zod";
+import { requireClerkIdentity, requireStudioMembership, requireStudioPermission } from "../middlewares/studioAccess";
+import { isStudioRole } from "../lib/studioPermissions";
 
 const router: IRouter = Router();
+
+router.get("/studio/auth/status", requireClerkIdentity, async (_req, res): Promise<void> => {
+  const clerkUserId = res.locals.clerkUserId as string;
+  let [studioUser] = await db
+    .select()
+    .from(studioUsersTable)
+    .where(eq(studioUsersTable.clerkUserId, clerkUserId))
+    .limit(1);
+
+  if (!studioUser) {
+    try {
+      const clerkUser = await clerkClient.users.getUser(clerkUserId);
+      const primaryEmail = clerkUser.emailAddresses.find(
+        (email) => email.id === clerkUser.primaryEmailAddressId,
+      );
+
+      if (primaryEmail?.verification?.status === "verified") {
+        const normalizedEmail = primaryEmail.emailAddress.trim().toLowerCase();
+        const [pendingInvite] = await db
+          .select()
+          .from(studioUsersTable)
+          .where(
+            and(
+              eq(studioUsersTable.email, normalizedEmail),
+              eq(studioUsersTable.status, "Invitation en attente"),
+              isNull(studioUsersTable.clerkUserId),
+            ),
+          )
+          .limit(1);
+
+        if (pendingInvite) {
+          [studioUser] = await db
+            .update(studioUsersTable)
+            .set({ clerkUserId, status: "Actif" })
+            .where(
+              and(
+                eq(studioUsersTable.id, pendingInvite.id),
+                eq(studioUsersTable.status, "Invitation en attente"),
+                isNull(studioUsersTable.clerkUserId),
+              ),
+            )
+            .returning();
+          if (!studioUser) {
+            [studioUser] = await db
+              .select()
+              .from(studioUsersTable)
+              .where(eq(studioUsersTable.clerkUserId, clerkUserId))
+              .limit(1);
+          }
+        }
+      }
+    } catch {
+      res.status(503).json({ error: "Le service d’identité est temporairement indisponible." });
+      return;
+    }
+  }
+
+  const isMember = Boolean(
+    studioUser &&
+      studioUser.status === "Actif" &&
+      isStudioRole(studioUser.role),
+  );
+  res.json(
+    GetStudioAuthStatusResponse.parse({
+      isMember,
+      role: isMember ? studioUser?.role ?? null : null,
+    }),
+  );
+});
+
+// Every remaining Studio API route requires a signed-in, active Studio member.
+router.use("/studio", requireStudioMembership);
 
 function isoDate(value: Date): string {
   return value.toISOString();
@@ -173,7 +249,7 @@ function showInput(data: {
   };
 }
 
-router.get("/studio/summary", async (_req, res): Promise<void> => {
+router.get("/studio/summary", requireStudioPermission("dashboard:read"), async (_req, res): Promise<void> => {
   const [{ totalViews }] = await db.select({ totalViews: sql<number>`coalesce(sum(${articlesTable.views}), 0)` }).from(articlesTable);
   const [{ publishedArticles }] = await db.select({ publishedArticles: sql<number>`count(*)` }).from(articlesTable);
   const topArticles = await db.select().from(articlesTable).orderBy(desc(articlesTable.views)).limit(4);
@@ -187,12 +263,12 @@ router.get("/studio/summary", async (_req, res): Promise<void> => {
   }));
 });
 
-router.get("/studio/articles", async (_req, res): Promise<void> => {
+router.get("/studio/articles", requireStudioPermission("article:read"), async (_req, res): Promise<void> => {
   const articles = await db.select().from(articlesTable).orderBy(desc(articlesTable.publishedAt));
   res.json(ListStudioArticlesResponse.parse(articles.map(toArticle)));
 });
 
-router.post("/studio/articles", async (req, res): Promise<void> => {
+router.post("/studio/articles", requireStudioPermission("article:write"), async (req, res): Promise<void> => {
   const parsed = CreateStudioArticleBody.safeParse(req.body);
   const input = parsed.success ? articleInput(parsed.data) : null;
   if (!input || !parsed.success || !Object.values(input).every((value) => value !== "")) {
@@ -211,7 +287,7 @@ router.post("/studio/articles", async (req, res): Promise<void> => {
   res.status(201).json(CreateStudioArticleResponse.parse(toArticle(article)));
 });
 
-router.patch("/studio/articles/:id", async (req, res): Promise<void> => {
+router.patch("/studio/articles/:id", requireStudioPermission("article:write"), async (req, res): Promise<void> => {
   const params = UpdateStudioArticleParams.safeParse(req.params);
   const parsed = UpdateStudioArticleBody.safeParse(req.body);
   const input = parsed.success ? articleInput(parsed.data) : null;
@@ -233,7 +309,7 @@ router.patch("/studio/articles/:id", async (req, res): Promise<void> => {
   res.json(UpdateStudioArticleResponse.parse(toArticle(article)));
 });
 
-router.delete("/studio/articles/:id", async (req, res): Promise<void> => {
+router.delete("/studio/articles/:id", requireStudioPermission("article:delete"), async (req, res): Promise<void> => {
   const params = DeleteStudioArticleParams.safeParse(req.params);
   if (!params.success) {
     res.status(400).json({ error: params.error.message });
@@ -247,12 +323,12 @@ router.delete("/studio/articles/:id", async (req, res): Promise<void> => {
   res.status(204).send();
 });
 
-router.get("/studio/videos", async (_req, res): Promise<void> => {
+router.get("/studio/videos", requireStudioPermission("video:read"), async (_req, res): Promise<void> => {
   const videos = await db.select().from(videosTable).orderBy(desc(videosTable.publishedAt));
   res.json(ListStudioVideosResponse.parse(videos.map((video) => ({ ...video, publishedAt: isoDate(video.publishedAt) }))));
 });
 
-router.post("/studio/videos", async (req, res): Promise<void> => {
+router.post("/studio/videos", requireStudioPermission("video:write"), async (req, res): Promise<void> => {
   const parsed = CreateStudioVideoBody.safeParse(req.body);
   const input = parsed.success ? videoInput(parsed.data) : null;
   if (!input || !parsed.success || !Object.values(input).every((value) => value !== "")) {
@@ -263,7 +339,7 @@ router.post("/studio/videos", async (req, res): Promise<void> => {
   res.status(201).json(CreateStudioVideoResponse.parse({ ...video, publishedAt: isoDate(video.publishedAt) }));
 });
 
-router.patch("/studio/videos/:id", async (req, res): Promise<void> => {
+router.patch("/studio/videos/:id", requireStudioPermission("video:write"), async (req, res): Promise<void> => {
   const params = UpdateStudioVideoParams.safeParse(req.params);
   const parsed = UpdateStudioVideoBody.safeParse(req.body);
   const input = parsed.success ? videoInput(parsed.data) : null;
@@ -279,7 +355,7 @@ router.patch("/studio/videos/:id", async (req, res): Promise<void> => {
   res.json(UpdateStudioVideoResponse.parse({ ...video, publishedAt: isoDate(video.publishedAt) }));
 });
 
-router.delete("/studio/videos/:id", async (req, res): Promise<void> => {
+router.delete("/studio/videos/:id", requireStudioPermission("video:delete"), async (req, res): Promise<void> => {
   const params = DeleteStudioVideoParams.safeParse(req.params);
   if (!params.success) {
     res.status(400).json({ error: params.error.message });
@@ -293,12 +369,12 @@ router.delete("/studio/videos/:id", async (req, res): Promise<void> => {
   res.status(204).send();
 });
 
-router.get("/studio/shows", async (_req, res): Promise<void> => {
+router.get("/studio/shows", requireStudioPermission("show:read"), async (_req, res): Promise<void> => {
   const shows = await db.select().from(showsTable).orderBy(asc(showsTable.title));
   res.json(ListStudioShowsResponse.parse(shows));
 });
 
-router.post("/studio/shows", async (req, res): Promise<void> => {
+router.post("/studio/shows", requireStudioPermission("show:write"), async (req, res): Promise<void> => {
   const parsed = CreateStudioShowBody.safeParse(req.body);
   const input = parsed.success ? showInput(parsed.data) : null;
   if (!input || !parsed.success || !Object.values(input).every((value) => value !== "")) {
@@ -309,7 +385,7 @@ router.post("/studio/shows", async (req, res): Promise<void> => {
   res.status(201).json(CreateStudioShowResponse.parse(show));
 });
 
-router.patch("/studio/shows/:id", async (req, res): Promise<void> => {
+router.patch("/studio/shows/:id", requireStudioPermission("show:write"), async (req, res): Promise<void> => {
   const params = UpdateStudioShowParams.safeParse(req.params);
   const parsed = UpdateStudioShowBody.safeParse(req.body);
   const input = parsed.success ? showInput(parsed.data) : null;
@@ -325,7 +401,7 @@ router.patch("/studio/shows/:id", async (req, res): Promise<void> => {
   res.json(UpdateStudioShowResponse.parse(show));
 });
 
-router.delete("/studio/shows/:id", async (req, res): Promise<void> => {
+router.delete("/studio/shows/:id", requireStudioPermission("show:delete"), async (req, res): Promise<void> => {
   const params = DeleteStudioShowParams.safeParse(req.params);
   if (!params.success) {
     res.status(400).json({ error: params.error.message });
@@ -339,7 +415,7 @@ router.delete("/studio/shows/:id", async (req, res): Promise<void> => {
   res.status(204).send();
 });
 
-router.get("/studio/comments", async (_req, res): Promise<void> => {
+router.get("/studio/comments", requireStudioPermission("comment:read"), async (_req, res): Promise<void> => {
   const comments = await db.select({
     id: commentsTable.id,
     articleId: commentsTable.articleId,
@@ -356,7 +432,7 @@ router.get("/studio/comments", async (_req, res): Promise<void> => {
   }))));
 });
 
-router.patch("/studio/comments/:id", async (req, res): Promise<void> => {
+router.patch("/studio/comments/:id", requireStudioPermission("comment:moderate"), async (req, res): Promise<void> => {
   const params = UpdateStudioCommentParams.safeParse(req.params);
   const body = UpdateStudioCommentBody.safeParse(req.body);
   if (!params.success || !body.success) {
@@ -381,7 +457,7 @@ router.patch("/studio/comments/:id", async (req, res): Promise<void> => {
   }));
 });
 
-router.get("/studio/users", async (_req, res): Promise<void> => {
+router.get("/studio/users", requireStudioPermission("users:read"), async (_req, res): Promise<void> => {
   const users = await db.select().from(studioUsersTable).orderBy(desc(studioUsersTable.joinedAt));
   res.json(ListStudioUsersResponse.parse(users.map((user) => ({
     id: user.id,
@@ -393,9 +469,14 @@ router.get("/studio/users", async (_req, res): Promise<void> => {
   }))));
 });
 
-router.post("/studio/users", async (req, res): Promise<void> => {
+router.post("/studio/users", requireStudioPermission("users:manage"), async (req, res): Promise<void> => {
   const parsed = InviteStudioUserBody.safeParse(req.body);
-  if (!parsed.success || !parsed.data.name.trim() || !parsed.data.email.trim()) {
+  if (
+    !parsed.success ||
+    !parsed.data.name.trim() ||
+    !parsed.data.email.trim() ||
+    !isStudioRole(parsed.data.role)
+  ) {
     res.status(400).json({ error: "Nom, email et rôle sont requis." });
     return;
   }
@@ -405,13 +486,39 @@ router.post("/studio/users", async (req, res): Promise<void> => {
     res.status(409).json({ error: "Cette adresse e-mail est déjà enregistrée." });
     return;
   }
-  const [user] = await db.insert(studioUsersTable).values({
-    id: `user-${crypto.randomUUID()}`,
-    name: parsed.data.name.trim(),
-    email: normalizedEmail,
-    role: parsed.data.role.trim(),
-    status: "Invitation en attente",
-  }).returning();
+
+  let invitationId: string | undefined;
+  let user: typeof studioUsersTable.$inferSelect | undefined;
+  try {
+    const invitation = await clerkClient.invitations.createInvitation({
+      emailAddress: normalizedEmail,
+      publicMetadata: { studioRole: parsed.data.role },
+    });
+    invitationId = invitation.id;
+    [user] = await db.insert(studioUsersTable).values({
+      id: `user-${crypto.randomUUID()}`,
+      name: parsed.data.name.trim(),
+      email: normalizedEmail,
+      role: parsed.data.role,
+      status: "Invitation en attente",
+    }).returning();
+  } catch {
+    if (invitationId) {
+      try {
+        await clerkClient.invitations.revokeInvitation(invitationId);
+      } catch {
+        req.log.warn("Could not revoke an invitation after a Studio record write failed");
+      }
+    }
+    req.log.warn("Studio invitation could not be completed");
+    res.status(502).json({ error: "L’invitation n’a pas pu être envoyée. Aucun accès n’a été accordé." });
+    return;
+  }
+
+  if (!user) {
+    res.status(502).json({ error: "L’invitation n’a pas pu être enregistrée." });
+    return;
+  }
   res.status(201).json(InviteStudioUserResponse.parse({
     id: user.id,
     name: user.name,
@@ -422,14 +529,60 @@ router.post("/studio/users", async (req, res): Promise<void> => {
   }));
 });
 
-router.patch("/studio/users/:id", async (req, res): Promise<void> => {
+router.patch("/studio/users/:id", requireStudioPermission("users:manage"), async (req, res): Promise<void> => {
   const params = UpdateStudioUserParams.safeParse(req.params);
   const body = UpdateStudioUserBody.safeParse(req.body);
-  if (!params.success || !body.success || !Object.keys(body.data).length) {
+  if (
+    !params.success ||
+    !body.success ||
+    !Object.keys(body.data).length ||
+    (body.data.role !== undefined && !isStudioRole(body.data.role)) ||
+    (body.data.status !== undefined && !["Actif", "Suspendu"].includes(body.data.status))
+  ) {
     res.status(400).json({ error: "Rôle ou statut invalide." });
     return;
   }
-  const [user] = await db.update(studioUsersTable).set(body.data).where(eq(studioUsersTable.id, params.data.id)).returning();
+
+  let lastAdminConflict = false;
+  const user = await db.transaction(async (tx) => {
+    // Serialize administrator changes so two concurrent edits cannot disable
+    // every active administrator at once.
+    await tx.execute(sql`SELECT pg_advisory_xact_lock(7329012)`);
+    const [existing] = await tx
+      .select()
+      .from(studioUsersTable)
+      .where(eq(studioUsersTable.id, params.data.id))
+      .limit(1);
+    if (!existing) return undefined;
+
+    const removesAdminAccess =
+      existing.role === "Administrateur" &&
+      existing.status === "Actif" &&
+      (body.data.role !== undefined && body.data.role !== "Administrateur" ||
+        body.data.status !== undefined && body.data.status !== "Actif");
+    if (removesAdminAccess) {
+      const [{ count }] = await tx
+        .select({ count: sql<number>`count(*)` })
+        .from(studioUsersTable)
+        .where(and(eq(studioUsersTable.role, "Administrateur"), eq(studioUsersTable.status, "Actif")));
+      if (Number(count) <= 1) {
+        lastAdminConflict = true;
+        return existing;
+      }
+    }
+
+    const [updated] = await tx
+      .update(studioUsersTable)
+      .set(body.data)
+      .where(eq(studioUsersTable.id, params.data.id))
+      .returning();
+    return updated;
+  });
+
+  if (lastAdminConflict) {
+    res.status(409).json({ error: "Le dernier administrateur actif ne peut pas être désactivé ou rétrogradé." });
+    return;
+  }
   if (!user) {
     res.status(404).json({ error: "User not found" });
     return;
@@ -444,12 +597,12 @@ router.patch("/studio/users/:id", async (req, res): Promise<void> => {
   }));
 });
 
-router.get("/studio/moderation/reports", async (_req, res): Promise<void> => {
+router.get("/studio/moderation/reports", requireStudioPermission("report:read"), async (_req, res): Promise<void> => {
   const reports = await db.select().from(moderationReportsTable).orderBy(desc(moderationReportsTable.createdAt));
   res.json(ListModerationReportsResponse.parse(reports.map((report) => ({ ...report, createdAt: isoDate(report.createdAt) }))));
 });
 
-router.patch("/studio/moderation/reports/:id", async (req, res): Promise<void> => {
+router.patch("/studio/moderation/reports/:id", requireStudioPermission("report:moderate"), async (req, res): Promise<void> => {
   const params = UpdateModerationReportParams.safeParse(req.params);
   const body = UpdateModerationReportBody.safeParse(req.body);
   if (!params.success || !body.success) {
@@ -464,7 +617,7 @@ router.patch("/studio/moderation/reports/:id", async (req, res): Promise<void> =
   res.json(UpdateModerationReportResponse.parse({ ...report, createdAt: isoDate(report.createdAt) }));
 });
 
-router.get("/studio/analytics", async (_req, res): Promise<void> => {
+router.get("/studio/analytics", requireStudioPermission("analytics:read"), async (_req, res): Promise<void> => {
   const storedPoints = await db.select().from(analyticsDailyTable).orderBy(asc(analyticsDailyTable.day));
   const daily = storedPoints.filter(({ day }) => /^\d{4}-\d{2}-\d{2}$/.test(day) && !Number.isNaN(Date.parse(day)));
   const [{ views }] = await db.select({ views: sql<number>`coalesce(sum(${articlesTable.views}), 0)` }).from(articlesTable);
@@ -479,7 +632,7 @@ router.get("/studio/analytics", async (_req, res): Promise<void> => {
   }));
 });
 
-router.get("/studio/monetization", async (_req, res): Promise<void> => {
+router.get("/studio/monetization", requireStudioPermission("monetization:read"), async (_req, res): Promise<void> => {
   const plans = await db.select().from(monetizationPlansTable).orderBy(asc(monetizationPlansTable.priceCents));
   res.json(GetStudioMonetizationResponse.parse({
     recurringRevenueCents: 0,
@@ -509,13 +662,13 @@ function settingsResponse(values: Record<string, string>) {
   };
 }
 
-router.get("/studio/settings", async (_req, res): Promise<void> => {
+router.get("/studio/settings", requireStudioPermission("settings:read"), async (_req, res): Promise<void> => {
   const settings = await db.select().from(studioSettingsTable);
   const values = Object.fromEntries(settings.map((setting) => [setting.key, setting.value]));
   res.json(GetStudioSettingsResponse.parse(settingsResponse(values)));
 });
 
-router.patch("/studio/settings", async (req, res): Promise<void> => {
+router.patch("/studio/settings", requireStudioPermission("settings:write"), async (req, res): Promise<void> => {
   const parsed = UpdateStudioSettingsBody.safeParse(req.body);
   if (!parsed.success) {
     res.status(400).json({ error: "Paramètres invalides." });
@@ -538,7 +691,7 @@ router.patch("/studio/settings", async (req, res): Promise<void> => {
   res.json(UpdateStudioSettingsResponse.parse(parsed.data));
 });
 
-router.get("/studio/live", async (_req, res): Promise<void> => {
+router.get("/studio/live", requireStudioPermission("live:read"), async (_req, res): Promise<void> => {
   const shows = await db.select().from(showsTable).orderBy(asc(showsTable.title));
   const currentShow = shows.find((show) => show.isLive);
   res.json(GetStudioLiveResponse.parse({
@@ -549,7 +702,7 @@ router.get("/studio/live", async (_req, res): Promise<void> => {
   }));
 });
 
-router.patch("/studio/live", async (req, res): Promise<void> => {
+router.patch("/studio/live", requireStudioPermission("live:manage"), async (req, res): Promise<void> => {
   const parsed = UpdateStudioLiveBody.safeParse(req.body);
   if (!parsed.success) {
     res.status(400).json({ error: "État Live invalide." });

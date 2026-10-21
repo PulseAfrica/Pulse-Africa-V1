@@ -129,6 +129,20 @@ paths:
           description: Invalid comment
         "404":
           description: Article not found
+  /studio/auth/status:
+    get:
+      operationId: getStudioAuthStatus
+      tags: [studio]
+      summary: Get the authenticated account's Studio access
+      responses:
+        "200":
+          description: Current Studio membership status
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StudioAuthStatus"
+        "401":
+          description: Authentication required
   /studio/summary:
     get:
       operationId: getStudioSummary
@@ -768,6 +782,14 @@ components:
         status:
           type: string
       required: [id, articleId, articleTitle, user, avatar, text, time, status]
+    StudioAuthStatus:
+      type: object
+      properties:
+        isMember:
+          type: boolean
+        role:
+          type: [string, "null"]
+      required: [isMember, role]
     StudioUser:
       type: object
       properties:
