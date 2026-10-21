@@ -1,6 +1,5 @@
 import { sql } from "drizzle-orm";
 import {
-  analyticsDailyTable,
   db,
   articlesTable,
   commentsTable,
@@ -188,15 +187,6 @@ const moderationReports = [
   { id: "r3", type: "Compte", subject: "Reader_237", reason: "Comportement abusif", reporter: "M. K.", status: "Traité" },
 ];
 
-const analyticsDaily = [
-  { day: "01", visitors: 4200, views: 6800 },
-  { day: "05", visitors: 5100, views: 8200 },
-  { day: "10", visitors: 7300, views: 10400 },
-  { day: "15", visitors: 6900, views: 9800 },
-  { day: "20", visitors: 9200, views: 13700 },
-  { day: "24", visitors: 11400, views: 16800 },
-];
-
 const settings = [
   { key: "siteName", value: "Pulse Africa" },
   { key: "siteLanguage", value: "Français" },
@@ -230,8 +220,6 @@ export async function ensureContentSeeded(): Promise<void> {
   if (Number(userCount) === 0) await db.insert(studioUsersTable).values(studioUsers);
   const [{ count: reportCount }] = await db.select({ count: sql<number>`count(*)` }).from(moderationReportsTable);
   if (Number(reportCount) === 0) await db.insert(moderationReportsTable).values(moderationReports);
-  const [{ count: analyticsCount }] = await db.select({ count: sql<number>`count(*)` }).from(analyticsDailyTable);
-  if (Number(analyticsCount) === 0) await db.insert(analyticsDailyTable).values(analyticsDaily);
   const [{ count: settingsCount }] = await db.select({ count: sql<number>`count(*)` }).from(studioSettingsTable);
   if (Number(settingsCount) === 0) await db.insert(studioSettingsTable).values(settings);
   const [{ count: planCount }] = await db.select({ count: sql<number>`count(*)` }).from(monetizationPlansTable);

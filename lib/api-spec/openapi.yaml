@@ -174,6 +174,8 @@ paths:
                 $ref: "#/components/schemas/Article"
         "400":
           description: Invalid article
+        "409":
+          description: Article slug already exists
   /studio/articles/{id}:
     patch:
       operationId: updateStudioArticle
@@ -196,6 +198,8 @@ paths:
                 $ref: "#/components/schemas/Article"
         "404":
           description: Article not found
+        "409":
+          description: Article slug already exists
     delete:
       operationId: deleteStudioArticle
       tags: [studio]
@@ -402,6 +406,32 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/StudioUser"
+        "400":
+          description: Invalid invitation
+        "409":
+          description: Email already exists
+  /studio/users/{id}:
+    patch:
+      operationId: updateStudioUser
+      tags: [studio]
+      summary: Update a Studio user role or status
+      parameters:
+        - $ref: "#/components/parameters/Id"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/StudioUserUpdate"
+      responses:
+        "200":
+          description: Updated Studio user
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StudioUser"
+        "404":
+          description: User not found
   /studio/moderation/reports:
     get:
       operationId: listModerationReports
@@ -764,6 +794,13 @@ components:
         role:
           type: string
       required: [name, email, role]
+    StudioUserUpdate:
+      type: object
+      properties:
+        role:
+          type: string
+        status:
+          type: string
     ModerationReport:
       type: object
       properties:

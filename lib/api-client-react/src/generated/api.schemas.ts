@@ -141,6 +141,11 @@ export interface StudioUserInput {
   role: string;
 }
 
+export interface StudioUserUpdate {
+  role?: string;
+  status?: string;
+}
+
 export interface ModerationReport {
   id: string;
   type: string;

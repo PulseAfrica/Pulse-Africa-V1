@@ -535,6 +535,28 @@ export const InviteStudioUserResponse = zod.object({
 
 
 /**
+ * @summary Update a Studio user role or status
+ */
+export const UpdateStudioUserParams = zod.object({
+  "id": zod.coerce.string()
+})
+
+export const UpdateStudioUserBody = zod.object({
+  "role": zod.string().optional(),
+  "status": zod.string().optional()
+})
+
+export const UpdateStudioUserResponse = zod.object({
+  "id": zod.string(),
+  "name": zod.string(),
+  "email": zod.string(),
+  "role": zod.string(),
+  "status": zod.string(),
+  "joined": zod.string()
+})
+
+
+/**
  * @summary List moderation reports
  */
 export const ListModerationReportsResponseItem = zod.object({

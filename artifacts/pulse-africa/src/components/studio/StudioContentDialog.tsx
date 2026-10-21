@@ -71,7 +71,7 @@ export default function StudioContentDialog({
         title: show?.title ?? '',
         host: show?.host ?? '',
         schedule: show?.schedule ?? '',
-        nextEpisode: show?.nextEpisode ?? new Date().toISOString(),
+        nextEpisode: toDateInput(show?.nextEpisode) || new Date().toISOString().slice(0, 16),
         coverUrl: show?.coverUrl ?? '',
         subscribers: show?.subscribers ?? 0,
         isLive: show?.isLive ?? false,

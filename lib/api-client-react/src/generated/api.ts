@@ -39,6 +39,7 @@ import type {
   StudioSummary,
   StudioUser,
   StudioUserInput,
+  StudioUserUpdate,
   StudioVideoInput,
   Video
 } from './api.schemas';
@@ -1813,7 +1814,7 @@ export const inviteStudioUser = async (studioUserInput: StudioUserInput, options
 
 
 
-export const getInviteStudioUserMutationOptions = <TError = ErrorType<unknown>,
+export const getInviteStudioUserMutationOptions = <TError = ErrorType<void>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof inviteStudioUser>>, TError,{data: BodyType<StudioUserInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
 ): UseMutationOptions<Awaited<ReturnType<typeof inviteStudioUser>>, TError,{data: BodyType<StudioUserInput>}, TContext> => {
 
@@ -1842,12 +1843,12 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 
     export type InviteStudioUserMutationResult = NonNullable<Awaited<ReturnType<typeof inviteStudioUser>>>
     export type InviteStudioUserMutationBody = BodyType<StudioUserInput>
-    export type InviteStudioUserMutationError = ErrorType<unknown>
+    export type InviteStudioUserMutationError = ErrorType<void>
 
     /**
  * @summary Add a Studio user invitation
  */
-export const useInviteStudioUser = <TError = ErrorType<unknown>,
+export const useInviteStudioUser = <TError = ErrorType<void>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof inviteStudioUser>>, TError,{data: BodyType<StudioUserInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
  ): UseMutationResult<
         Awaited<ReturnType<typeof inviteStudioUser>>,
@@ -1856,6 +1857,78 @@ export const useInviteStudioUser = <TError = ErrorType<unknown>,
         TContext
       > => {
       return useMutation(getInviteStudioUserMutationOptions(options));
+    }
+
+export const getUpdateStudioUserUrl = (id: string,) => {
+
+
+
+
+  return `/api/studio/users/${id}`
+}
+
+/**
+ * @summary Update a Studio user role or status
+ */
+export const updateStudioUser = async (id: string,
+    studioUserUpdate: StudioUserUpdate, options?: Parameters<typeof customFetch>[1]): Promise<StudioUser> => {
+
+  return customFetch<StudioUser>(getUpdateStudioUserUrl(id),
+  {
+    ...options,
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(studioUserUpdate)
+  }
+);}
+
+
+
+
+
+export const getUpdateStudioUserMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateStudioUser>>, TError,{id: string;data: BodyType<StudioUserUpdate>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof updateStudioUser>>, TError,{id: string;data: BodyType<StudioUserUpdate>}, TContext> => {
+
+const mutationKey = ['updateStudioUser'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof updateStudioUser>>, {id: string;data: BodyType<StudioUserUpdate>}> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  updateStudioUser(id,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UpdateStudioUserMutationResult = NonNullable<Awaited<ReturnType<typeof updateStudioUser>>>
+    export type UpdateStudioUserMutationBody = BodyType<StudioUserUpdate>
+    export type UpdateStudioUserMutationError = ErrorType<void>
+
+    /**
+ * @summary Update a Studio user role or status
+ */
+export const useUpdateStudioUser = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateStudioUser>>, TError,{id: string;data: BodyType<StudioUserUpdate>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof updateStudioUser>>,
+        TError,
+        {id: string;data: BodyType<StudioUserUpdate>},
+        TContext
+      > => {
+      return useMutation(getUpdateStudioUserMutationOptions(options));
     }
 
 export const getListModerationReportsUrl = () => {

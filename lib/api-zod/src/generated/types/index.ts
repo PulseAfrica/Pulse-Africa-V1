@@ -29,5 +29,6 @@ export * from './studioSummary';
 export * from './studioTrafficSource';
 export * from './studioUser';
 export * from './studioUserInput';
+export * from './studioUserUpdate';
 export * from './studioVideoInput';
 export * from './video';

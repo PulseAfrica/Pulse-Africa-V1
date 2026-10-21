@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
-import { useCreateStudioArticle, useDeleteStudioArticle, useListStudioArticles, useUpdateStudioArticle } from '@workspace/api-client-react';
+import { getGetArticleQueryKey, getGetStudioSummaryQueryKey, getListArticlesQueryKey, useCreateStudioArticle, useDeleteStudioArticle, useListStudioArticles, useUpdateStudioArticle } from '@workspace/api-client-react';
 import type { Article, StudioArticleInput } from '@workspace/api-client-react';
 import { Link } from 'wouter';
 import { Button } from '@/components/ui/button';
@@ -21,12 +21,17 @@ export default function StudioArticles() {
   const articles = articlesQuery.data ?? [];
   const visibleArticles = articles.filter((article) => `${article.title} ${article.category} ${article.author.name}`.toLowerCase().includes(search.toLowerCase()));
 
-  const refresh = async () => {
-    await queryClient.invalidateQueries({ queryKey: articlesQuery.queryKey });
+  const refresh = async (...slugs: (string | undefined)[]) => {
+    await Promise.all([
+      queryClient.invalidateQueries({ queryKey: articlesQuery.queryKey }),
+      queryClient.invalidateQueries({ queryKey: getListArticlesQueryKey() }),
+      queryClient.invalidateQueries({ queryKey: getGetStudioSummaryQueryKey() }),
+      ...slugs.filter((slug): slug is string => Boolean(slug)).map((slug) => queryClient.invalidateQueries({ queryKey: getGetArticleQueryKey(slug) })),
+    ]);
   };
-  const createArticle = useCreateStudioArticle({ mutation: { onSuccess: async () => { setEditorOpen(false); setEditorError(''); await refresh(); } } });
-  const updateArticle = useUpdateStudioArticle({ mutation: { onSuccess: async () => { setEditorOpen(false); setEditing(undefined); setEditorError(''); await refresh(); } } });
-  const deleteArticle = useDeleteStudioArticle({ mutation: { onSuccess: refresh } });
+  const createArticle = useCreateStudioArticle({ mutation: { onSuccess: async (article) => { setEditorOpen(false); setEditorError(''); await refresh(article.slug); }, onError: () => setEditorError('La création a échoué. Vérifiez les champs et l’unicité du slug.') } });
+  const updateArticle = useUpdateStudioArticle({ mutation: { onSuccess: async (article) => { setEditorOpen(false); setEditing(undefined); setEditorError(''); await refresh(article.slug, editing?.slug); }, onError: () => setEditorError('La modification a échoué. Vérifiez les champs et l’unicité du slug.') } });
+  const deleteArticle = useDeleteStudioArticle({ mutation: { onSuccess: () => refresh(), onError: () => setEditorError('La suppression a échoué. Réessayez.') } });
   const pending = createArticle.isPending || updateArticle.isPending;
 
   const save = (value: StudioArticleInput) => {
@@ -37,7 +42,10 @@ export default function StudioArticles() {
   const openCreate = () => { setEditing(undefined); setEditorError(''); setEditorOpen(true); };
   const openEdit = (article: Article) => { setEditing(article); setEditorError(''); setEditorOpen(true); };
   const remove = (article: Article) => {
-    if (window.confirm(`Supprimer définitivement « ${article.title} » ?`)) deleteArticle.mutate({ id: article.id });
+    if (window.confirm(`Supprimer définitivement « ${article.title} » ? Les commentaires associés seront également supprimés.`)) {
+      setEditorError('');
+      deleteArticle.mutate({ id: article.id });
+    }
   };
 
   return (

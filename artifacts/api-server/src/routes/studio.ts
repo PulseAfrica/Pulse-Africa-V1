@@ -1,5 +1,5 @@
 import { Router, type IRouter } from "express";
-import { and, asc, desc, eq, sql } from "drizzle-orm";
+import { and, asc, desc, eq, ne, sql } from "drizzle-orm";
 import { db, articlesTable, commentsTable, moderationReportsTable, monetizationPlansTable, showsTable, studioSettingsTable, studioUsersTable, analyticsDailyTable, videosTable } from "@workspace/db";
 import {
   CreateStudioArticleBody,
@@ -24,9 +24,6 @@ import {
   ListStudioShowsResponse,
   ListStudioUsersResponse,
   ListStudioVideosResponse,
-  StatusUpdateInput,
-  StudioComment,
-  StudioSettings,
   UpdateModerationReportBody,
   UpdateModerationReportParams,
   UpdateModerationReportResponse,
@@ -43,6 +40,9 @@ import {
   UpdateStudioShowBody,
   UpdateStudioShowParams,
   UpdateStudioShowResponse,
+  UpdateStudioUserBody,
+  UpdateStudioUserParams,
+  UpdateStudioUserResponse,
   UpdateStudioVideoBody,
   UpdateStudioVideoParams,
   UpdateStudioVideoResponse,
@@ -57,6 +57,15 @@ function isoDate(value: Date): string {
 function parseDate(value: string): Date | null {
   const date = new Date(value);
   return Number.isNaN(date.getTime()) ? null : date;
+}
+
+function validHttpUrl(value: string): boolean {
+  try {
+    const url = new URL(value);
+    return url.protocol === "http:" || url.protocol === "https:";
+  } catch {
+    return false;
+  }
 }
 
 function relativeTime(value: Date): string {
@@ -103,7 +112,7 @@ function articleInput(data: {
   isTrending: boolean;
 }) {
   const publishedAt = parseDate(data.publishedAt);
-  if (!publishedAt || data.readTime < 1) return null;
+  if (!publishedAt || data.readTime < 1 || !validHttpUrl(data.authorAvatar) || !validHttpUrl(data.imageUrl)) return null;
   return {
     slug: data.slug.trim(),
     title: data.title.trim(),
@@ -130,7 +139,7 @@ function videoInput(data: {
   author: string;
 }) {
   const publishedAt = parseDate(data.publishedAt);
-  if (!publishedAt) return null;
+  if (!publishedAt || !/^\d{1,2}:\d{2}(:\d{2})?$/.test(data.duration) || !validHttpUrl(data.thumbnailUrl)) return null;
   return {
     title: data.title.trim(),
     description: data.description.trim(),
@@ -151,12 +160,13 @@ function showInput(data: {
   subscribers: number;
   isLive: boolean;
 }) {
-  if (data.subscribers < 0) return null;
+  const nextEpisode = parseDate(data.nextEpisode);
+  if (data.subscribers < 0 || !nextEpisode || !validHttpUrl(data.coverUrl)) return null;
   return {
     title: data.title.trim(),
     host: data.host.trim(),
     schedule: data.schedule.trim(),
-    nextEpisode: data.nextEpisode.trim(),
+    nextEpisode: isoDate(nextEpisode),
     coverUrl: data.coverUrl.trim(),
     subscribers: data.subscribers,
     isLive: data.isLive,
@@ -166,15 +176,13 @@ function showInput(data: {
 router.get("/studio/summary", async (_req, res): Promise<void> => {
   const [{ totalViews }] = await db.select({ totalViews: sql<number>`coalesce(sum(${articlesTable.views}), 0)` }).from(articlesTable);
   const [{ publishedArticles }] = await db.select({ publishedArticles: sql<number>`count(*)` }).from(articlesTable);
-  const daily = await db.select().from(analyticsDailyTable).orderBy(asc(analyticsDailyTable.day));
   const topArticles = await db.select().from(articlesTable).orderBy(desc(articlesTable.views)).limit(4);
-  const [plans] = await db.select({ priceCents: monetizationPlansTable.priceCents }).from(monetizationPlansTable).where(eq(monetizationPlansTable.id, "premium"));
   res.json(GetStudioSummaryResponse.parse({
     totalViews: Number(totalViews),
-    premiumSubscribers: 2350,
+    premiumSubscribers: 0,
     publishedArticles: Number(publishedArticles),
-    recurringRevenueCents: Number(plans?.priceCents ?? 0) * 2350,
-    daily: daily.map((point) => ({ name: point.day, visitors: point.visitors, views: point.views })),
+    recurringRevenueCents: 0,
+    daily: [],
     topArticles: topArticles.map(toArticle),
   }));
 });
@@ -191,6 +199,11 @@ router.post("/studio/articles", async (req, res): Promise<void> => {
     res.status(400).json({ error: "Les champs de l’article sont invalides." });
     return;
   }
+  const [duplicateSlug] = await db.select({ id: articlesTable.id }).from(articlesTable).where(eq(articlesTable.slug, input.slug));
+  if (duplicateSlug) {
+    res.status(409).json({ error: "Ce slug est déjà utilisé." });
+    return;
+  }
   const [article] = await db.insert(articlesTable).values({
     id: `article-${crypto.randomUUID()}`,
     ...input,
@@ -204,6 +217,12 @@ router.patch("/studio/articles/:id", async (req, res): Promise<void> => {
   const input = parsed.success ? articleInput(parsed.data) : null;
   if (!params.success || !input || !parsed.success || !Object.values(input).every((value) => value !== "")) {
     res.status(400).json({ error: "Les champs de l’article sont invalides." });
+    return;
+  }
+  const [duplicateSlug] = await db.select({ id: articlesTable.id }).from(articlesTable)
+    .where(and(eq(articlesTable.slug, input.slug), ne(articlesTable.id, params.data.id)));
+  if (duplicateSlug) {
+    res.status(409).json({ error: "Ce slug est déjà utilisé." });
     return;
   }
   const [article] = await db.update(articlesTable).set(input).where(eq(articlesTable.id, params.data.id)).returning();
@@ -380,14 +399,42 @@ router.post("/studio/users", async (req, res): Promise<void> => {
     res.status(400).json({ error: "Nom, email et rôle sont requis." });
     return;
   }
+  const normalizedEmail = parsed.data.email.trim().toLowerCase();
+  const [duplicateEmail] = await db.select({ id: studioUsersTable.id }).from(studioUsersTable).where(eq(studioUsersTable.email, normalizedEmail));
+  if (duplicateEmail) {
+    res.status(409).json({ error: "Cette adresse e-mail est déjà enregistrée." });
+    return;
+  }
   const [user] = await db.insert(studioUsersTable).values({
     id: `user-${crypto.randomUUID()}`,
     name: parsed.data.name.trim(),
-    email: parsed.data.email.trim().toLowerCase(),
+    email: normalizedEmail,
     role: parsed.data.role.trim(),
     status: "Invitation en attente",
   }).returning();
   res.status(201).json(InviteStudioUserResponse.parse({
+    id: user.id,
+    name: user.name,
+    email: user.email,
+    role: user.role,
+    status: user.status,
+    joined: isoDate(user.joinedAt),
+  }));
+});
+
+router.patch("/studio/users/:id", async (req, res): Promise<void> => {
+  const params = UpdateStudioUserParams.safeParse(req.params);
+  const body = UpdateStudioUserBody.safeParse(req.body);
+  if (!params.success || !body.success || !Object.keys(body.data).length) {
+    res.status(400).json({ error: "Rôle ou statut invalide." });
+    return;
+  }
+  const [user] = await db.update(studioUsersTable).set(body.data).where(eq(studioUsersTable.id, params.data.id)).returning();
+  if (!user) {
+    res.status(404).json({ error: "User not found" });
+    return;
+  }
+  res.json(UpdateStudioUserResponse.parse({
     id: user.id,
     name: user.name,
     email: user.email,
@@ -418,35 +465,26 @@ router.patch("/studio/moderation/reports/:id", async (req, res): Promise<void> =
 });
 
 router.get("/studio/analytics", async (_req, res): Promise<void> => {
-  const daily = await db.select().from(analyticsDailyTable).orderBy(asc(analyticsDailyTable.day));
+  const storedPoints = await db.select().from(analyticsDailyTable).orderBy(asc(analyticsDailyTable.day));
+  const daily = storedPoints.filter(({ day }) => /^\d{4}-\d{2}-\d{2}$/.test(day) && !Number.isNaN(Date.parse(day)));
+  const [{ views }] = await db.select({ views: sql<number>`coalesce(sum(${articlesTable.views}), 0)` }).from(articlesTable);
   res.json(GetStudioAnalyticsResponse.parse({
     visitors: daily.reduce((sum, point) => sum + point.visitors, 0),
-    views: daily.reduce((sum, point) => sum + point.views, 0),
-    averageDuration: "04:32",
-    activeCountries: 42,
+    views: Number(views) + daily.reduce((sum, point) => sum + point.views, 0),
+    averageDuration: "—",
+    activeCountries: 0,
     daily: daily.map((point) => ({ name: point.day, visitors: point.visitors, views: point.views })),
-    trafficSources: [
-      { label: "Recherche organique", value: 42 },
-      { label: "Réseaux sociaux", value: 28 },
-      { label: "Accès direct", value: 19 },
-      { label: "Newsletter", value: 11 },
-    ],
-    geography: [
-      { label: "Nigeria", value: 31 },
-      { label: "RDC", value: 19 },
-      { label: "Kenya", value: 16 },
-      { label: "Sénégal", value: 14 },
-      { label: "Autres", value: 20 },
-    ],
+    trafficSources: [],
+    geography: [],
   }));
 });
 
 router.get("/studio/monetization", async (_req, res): Promise<void> => {
   const plans = await db.select().from(monetizationPlansTable).orderBy(asc(monetizationPlansTable.priceCents));
   res.json(GetStudioMonetizationResponse.parse({
-    recurringRevenueCents: 699 * 2350,
-    premiumSubscribers: 2350,
-    conversionRate: 6.8,
+    recurringRevenueCents: 0,
+    premiumSubscribers: 0,
+    conversionRate: 0,
     plans: plans.map((plan) => ({
       id: plan.id,
       name: plan.name,
@@ -505,7 +543,7 @@ router.get("/studio/live", async (_req, res): Promise<void> => {
   const currentShow = shows.find((show) => show.isLive);
   res.json(GetStudioLiveResponse.parse({
     isLive: Boolean(currentShow),
-    viewers: currentShow ? 12450 : 0,
+    viewers: 0,
     currentShow,
     upcoming: shows.filter((show) => !show.isLive).slice(0, 3),
   }));
@@ -523,15 +561,17 @@ router.patch("/studio/live", async (req, res): Promise<void> => {
     res.status(400).json({ error: "Aucune émission disponible pour démarrer le direct." });
     return;
   }
-  await db.update(showsTable).set({ isLive: parsed.data.isLive ? false : false });
-  if (parsed.data.isLive && selectedId) {
-    await db.update(showsTable).set({ isLive: true }).where(eq(showsTable.id, selectedId));
-  }
+  await db.transaction(async (tx) => {
+    await tx.update(showsTable).set({ isLive: false });
+    if (parsed.data.isLive && selectedId) {
+      await tx.update(showsTable).set({ isLive: true }).where(eq(showsTable.id, selectedId));
+    }
+  });
   const updatedShows = await db.select().from(showsTable).orderBy(asc(showsTable.title));
   const currentShow = updatedShows.find((show) => show.isLive);
   res.json(UpdateStudioLiveResponse.parse({
     isLive: Boolean(currentShow),
-    viewers: currentShow ? 12450 : 0,
+    viewers: 0,
     currentShow,
     upcoming: updatedShows.filter((show) => !show.isLive).slice(0, 3),
   }));
