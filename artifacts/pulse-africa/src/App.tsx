@@ -29,6 +29,7 @@ import StudioModeration from '@/pages/studio/StudioModeration';
 import StudioAnalytics from '@/pages/studio/StudioAnalytics';
 import StudioMonetisation from '@/pages/studio/StudioMonetisation';
 import StudioParametres from '@/pages/studio/StudioParametres';
+import StudioSecurite from '@/pages/studio/StudioSecurite';
 import Notifications from '@/pages/Notifications';
 import NotFound from '@/pages/not-found';
 import { PulseProvider } from '@/state/PulseProvider';
@@ -54,6 +55,7 @@ function Router() {
               <Route path="/analytics" component={StudioAnalytics} />
               <Route path="/monetisation" component={StudioMonetisation} />
               <Route path="/parametres" component={StudioParametres} />
+              <Route path="/securite" component={StudioSecurite} />
               <Route component={NotFound} />
             </Switch>
           </StudioLayout>

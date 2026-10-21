@@ -14,11 +14,11 @@ export function StudioPageHeader({
   action?: React.ReactNode;
 }) {
   return (
-    <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-      <div>
+    <div className="flex min-w-0 flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+      <div className="min-w-0">
         <p className="text-[11px] font-bold uppercase tracking-[0.2em] text-primary">{eyebrow}</p>
         <h1 className="mt-2 text-2xl font-bold tracking-tight">{title}</h1>
-        <p className="mt-1 text-muted-foreground">{description}</p>
+        <p className="mt-1 break-words text-muted-foreground">{description}</p>
       </div>
       {action}
     </div>

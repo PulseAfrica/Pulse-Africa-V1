@@ -1,79 +1,97 @@
-import React from 'react';
-import { MOCK_ARTICLES } from '@/data/mock';
+import React, { useState } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
+import { getGetArticleQueryKey, getGetStudioSummaryQueryKey, getListArticlesQueryKey, useCreateStudioArticle, useDeleteStudioArticle, useListStudioArticles, useUpdateStudioArticle } from '@workspace/api-client-react';
+import type { Article, StudioArticleInput } from '@workspace/api-client-react';
+import { Link } from 'wouter';
 import { Button } from '@/components/ui/button';
-import { Plus, MoreHorizontal, Edit, Trash2, Eye } from 'lucide-react';
+import { Input } from '@/components/ui/input';
+import { Plus, MoreHorizontal, Edit, Trash2, Eye, Search } from 'lucide-react';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import SafeImage from '@/components/content/SafeImage';
+import StudioContentDialog from '@/components/studio/StudioContentDialog';
+import { StudioPageHeader, StatusBadge } from '@/components/studio/StudioPrimitives';
 
 export default function StudioArticles() {
+  const queryClient = useQueryClient();
+  const articlesQuery = useListStudioArticles();
+  const [search, setSearch] = useState('');
+  const [editorOpen, setEditorOpen] = useState(false);
+  const [editing, setEditing] = useState<Article>();
+  const [editorError, setEditorError] = useState('');
+  const articles = articlesQuery.data ?? [];
+  const visibleArticles = articles.filter((article) => `${article.title} ${article.category} ${article.author.name}`.toLowerCase().includes(search.toLowerCase()));
+
+  const refresh = async (...slugs: (string | undefined)[]) => {
+    await Promise.all([
+      queryClient.invalidateQueries({ queryKey: articlesQuery.queryKey }),
+      queryClient.invalidateQueries({ queryKey: getListArticlesQueryKey() }),
+      queryClient.invalidateQueries({ queryKey: getGetStudioSummaryQueryKey() }),
+      ...slugs.filter((slug): slug is string => Boolean(slug)).map((slug) => queryClient.invalidateQueries({ queryKey: getGetArticleQueryKey(slug) })),
+    ]);
+  };
+  const createArticle = useCreateStudioArticle({ mutation: { onSuccess: async (article) => { setEditorOpen(false); setEditorError(''); await refresh(article.slug); }, onError: () => setEditorError('La création a échoué. Vérifiez les champs et l’unicité du slug.') } });
+  const updateArticle = useUpdateStudioArticle({ mutation: { onSuccess: async (article) => { setEditorOpen(false); setEditing(undefined); setEditorError(''); await refresh(article.slug, editing?.slug); }, onError: () => setEditorError('La modification a échoué. Vérifiez les champs et l’unicité du slug.') } });
+  const deleteArticle = useDeleteStudioArticle({ mutation: { onSuccess: () => refresh(), onError: () => setEditorError('La suppression a échoué. Réessayez.') } });
+  const pending = createArticle.isPending || updateArticle.isPending;
+
+  const save = (value: StudioArticleInput) => {
+    setEditorError('');
+    if (editing) updateArticle.mutate({ id: editing.id, data: value });
+    else createArticle.mutate({ data: value });
+  };
+  const openCreate = () => { setEditing(undefined); setEditorError(''); setEditorOpen(true); };
+  const openEdit = (article: Article) => { setEditing(article); setEditorError(''); setEditorOpen(true); };
+  const remove = (article: Article) => {
+    if (window.confirm(`Supprimer définitivement « ${article.title} » ? Les commentaires associés seront également supprimés.`)) {
+      setEditorError('');
+      deleteArticle.mutate({ id: article.id });
+    }
+  };
+
   return (
     <div className="space-y-6">
-      <div className="flex items-center justify-between">
-        <div>
-          <h1 className="text-2xl font-bold tracking-tight">Articles</h1>
-          <p className="text-muted-foreground">Gérez vos publications, brouillons et archives.</p>
+      <StudioPageHeader
+        title="Articles"
+        description="Gérez vos publications, leurs signaux éditoriaux et leurs performances."
+        action={<Button onClick={openCreate} className="bg-primary hover:bg-primary/90 text-white gap-2"><Plus size={16} /> Nouvel article</Button>}
+      />
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <div className="relative w-full max-w-md">
+          <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
+          <Input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Rechercher un article..." className="bg-card pl-9" />
         </div>
-        <Button className="bg-primary hover:bg-primary/90 text-white gap-2">
-          <Plus size={16} /> Nouvel Article
-        </Button>
+        <p className="text-sm text-muted-foreground">{visibleArticles.length} article{visibleArticles.length !== 1 ? 's' : ''}</p>
       </div>
-
-      <div className="border border-border rounded-md bg-card">
-        <div className="overflow-x-auto">
-          <table className="w-full text-sm text-left">
-            <thead className="text-xs text-muted-foreground uppercase bg-muted/50 border-b border-border">
-              <tr>
-                <th className="px-6 py-4 font-medium">Titre</th>
-                <th className="px-6 py-4 font-medium">Auteur</th>
-                <th className="px-6 py-4 font-medium">Catégorie</th>
-                <th className="px-6 py-4 font-medium">Statut</th>
-                <th className="px-6 py-4 font-medium">Vues</th>
-                <th className="px-6 py-4 font-medium text-right">Actions</th>
-              </tr>
-            </thead>
-            <tbody>
-              {MOCK_ARTICLES.map((article) => (
-                <tr key={article.id} className="border-b border-border hover:bg-muted/30 transition-colors">
-                  <td className="px-6 py-4 font-medium text-foreground max-w-[300px] truncate">
-                    {article.title}
-                  </td>
-                  <td className="px-6 py-4">
-                    <div className="flex items-center gap-2">
-                       <SafeImage src={article.author.avatar} alt="" className="w-6 h-6 rounded-full" />
-                      {article.author.name}
-                    </div>
-                  </td>
-                  <td className="px-6 py-4">
-                    <span className="bg-muted px-2 py-1 rounded text-xs">{article.category}</span>
-                  </td>
-                  <td className="px-6 py-4">
-                    <span className="flex items-center gap-1.5 text-green-500">
-                      <span className="w-1.5 h-1.5 rounded-full bg-green-500"></span> Publié
-                    </span>
-                  </td>
-                  <td className="px-6 py-4 text-muted-foreground">
-                    {article.views.toLocaleString()}
-                  </td>
-                  <td className="px-6 py-4 text-right">
-                    <DropdownMenu>
-                      <DropdownMenuTrigger asChild>
-                        <Button variant="ghost" size="icon" className="h-8 w-8 text-muted-foreground hover:text-foreground">
-                          <MoreHorizontal size={16} />
-                        </Button>
-                      </DropdownMenuTrigger>
-                      <DropdownMenuContent align="end">
-                        <DropdownMenuItem className="gap-2"><Edit size={14} /> Modifier</DropdownMenuItem>
-                        <DropdownMenuItem className="gap-2"><Eye size={14} /> Voir sur le site</DropdownMenuItem>
-                        <DropdownMenuItem className="gap-2 text-destructive focus:text-destructive"><Trash2 size={14} /> Supprimer</DropdownMenuItem>
-                      </DropdownMenuContent>
-                    </DropdownMenu>
-                  </td>
+      {articlesQuery.isLoading && <div className="rounded-xl border border-border bg-card p-10 text-center text-muted-foreground">Chargement des articles...</div>}
+      {articlesQuery.isError && <div className="rounded-xl border border-destructive/40 bg-card p-10 text-center text-destructive">Impossible de charger les articles.</div>}
+      {!articlesQuery.isLoading && !articlesQuery.isError && visibleArticles.length === 0 && <div className="rounded-xl border border-dashed border-border bg-card p-10 text-center text-muted-foreground">Aucun article ne correspond à cette recherche.</div>}
+      {!articlesQuery.isLoading && !articlesQuery.isError && visibleArticles.length > 0 && (
+        <div className="overflow-x-auto rounded-xl border border-border bg-card">
+          <table className="w-full min-w-[850px] text-left text-sm">
+            <thead className="border-b border-border bg-muted/40 text-xs uppercase tracking-wider text-muted-foreground"><tr>
+              <th className="px-5 py-4">Article</th><th className="px-5 py-4">Auteur</th><th className="px-5 py-4">Catégorie</th><th className="px-5 py-4">Statut</th><th className="px-5 py-4">Vues</th><th className="px-5 py-4 text-right">Actions</th>
+            </tr></thead>
+            <tbody className="divide-y divide-border/70">
+              {visibleArticles.map((article) => (
+                <tr key={article.id} className="hover:bg-muted/20">
+                  <td className="max-w-[330px] px-5 py-4"><div className="flex items-center gap-3"><SafeImage src={article.imageUrl} alt="" className="h-11 w-16 rounded object-cover" /><div><p className="truncate font-semibold">{article.title}</p><p className="mt-1 text-xs text-muted-foreground">{new Date(article.publishedAt).toLocaleDateString('fr-FR')}</p></div></div></td>
+                  <td className="px-5 py-4"><div className="flex items-center gap-2"><SafeImage src={article.author.avatar} alt="" className="h-7 w-7 rounded-full" /><span>{article.author.name}</span></div></td>
+                  <td className="px-5 py-4"><span className="rounded bg-muted px-2 py-1 text-xs">{article.category}</span></td>
+                  <td className="px-5 py-4"><StatusBadge status={article.isBreaking ? 'À la une' : 'Publié'} /></td>
+                  <td className="px-5 py-4 text-muted-foreground">{article.views.toLocaleString('fr-FR')}</td>
+                  <td className="px-5 py-4 text-right"><DropdownMenu><DropdownMenuTrigger asChild><Button variant="ghost" size="icon" className="text-muted-foreground"><MoreHorizontal size={17} /></Button></DropdownMenuTrigger><DropdownMenuContent align="end">
+                    <DropdownMenuItem onClick={() => openEdit(article)} className="gap-2"><Edit size={14} /> Modifier</DropdownMenuItem>
+                    <DropdownMenuItem asChild className="gap-2"><Link href={`/actualites/${article.slug}`}><Eye size={14} /> Voir sur le site</Link></DropdownMenuItem>
+                    <DropdownMenuItem onClick={() => remove(article)} className="gap-2 text-destructive focus:text-destructive"><Trash2 size={14} /> Supprimer</DropdownMenuItem>
+                  </DropdownMenuContent></DropdownMenu></td>
                 </tr>
               ))}
             </tbody>
           </table>
         </div>
-      </div>
+      )}
+      {(createArticle.isError || updateArticle.isError || deleteArticle.isError) && <p className="text-sm text-destructive">{editorError || 'Une opération Studio a échoué. Vérifiez les champs et réessayez.'}</p>}
+      <StudioContentDialog kind="article" record={editing} open={editorOpen} pending={pending} error={editorError} onOpenChange={setEditorOpen} onSubmit={(value) => save(value as StudioArticleInput)} />
     </div>
   );
 }
