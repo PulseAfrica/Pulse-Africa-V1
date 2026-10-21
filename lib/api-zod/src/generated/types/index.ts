@@ -19,6 +19,7 @@ export * from './statusUpdateInput';
 export * from './studioAnalytics';
 export * from './studioAnalyticsPoint';
 export * from './studioArticleInput';
+export * from './studioAuthStatus';
 export * from './studioComment';
 export * from './studioLive';
 export * from './studioMonetization';

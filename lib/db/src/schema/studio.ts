@@ -6,9 +6,16 @@ export const studioUsersTable = pgTable("studio_users", {
   id: text("id").primaryKey(),
   name: text("name").notNull(),
   email: text("email").notNull().unique(),
+  clerkUserId: text("clerk_user_id").unique(),
   role: text("role").notNull(),
   status: text("status").notNull().default("Actif"),
   joinedAt: timestamp("joined_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+export const studioAdminBootstrapTable = pgTable("studio_admin_bootstrap", {
+  id: text("id").primaryKey(),
+  clerkUserId: text("clerk_user_id").notNull().unique(),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });
 
 export const moderationReportsTable = pgTable("studio_moderation_reports", {
@@ -43,7 +50,10 @@ export const monetizationPlansTable = pgTable("studio_monetization_plans", {
   isActive: integer("is_active").notNull().default(1),
 });
 
-export const insertStudioUserSchema = createInsertSchema(studioUsersTable).omit({ joinedAt: true });
+export const insertStudioUserSchema = createInsertSchema(studioUsersTable).omit({
+  joinedAt: true,
+  clerkUserId: true,
+});
 export const insertModerationReportSchema = createInsertSchema(moderationReportsTable).omit({ createdAt: true });
 export const insertStudioSettingSchema = createInsertSchema(studioSettingsTable).omit({ updatedAt: true });
 export const insertAnalyticsDailySchema = createInsertSchema(analyticsDailyTable);

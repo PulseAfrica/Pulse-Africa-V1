@@ -31,6 +31,7 @@ import type {
   StatusUpdateInput,
   StudioAnalytics,
   StudioArticleInput,
+  StudioAuthStatus,
   StudioComment,
   StudioLive,
   StudioMonetization,
@@ -611,6 +612,83 @@ export const useCreateComment = <TError = ErrorType<void>,
       > => {
       return useMutation(getCreateCommentMutationOptions(options));
     }
+
+export const getGetStudioAuthStatusUrl = () => {
+
+
+
+
+  return `/api/studio/auth/status`
+}
+
+/**
+ * @summary Get the authenticated account's Studio access
+ */
+export const getStudioAuthStatus = async ( options?: Parameters<typeof customFetch>[1]): Promise<StudioAuthStatus> => {
+
+  return customFetch<StudioAuthStatus>(getGetStudioAuthStatusUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetStudioAuthStatusQueryKey = () => {
+    return [
+    `/api/studio/auth/status`
+    ] as const;
+    }
+
+
+export const getGetStudioAuthStatusQueryOptions = <TData = Awaited<ReturnType<typeof getStudioAuthStatus>>, TError = ErrorType<void>>( options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getStudioAuthStatus>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetStudioAuthStatusQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getStudioAuthStatus>>> = ({ signal }) => getStudioAuthStatus({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getStudioAuthStatus>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetStudioAuthStatusQueryResult = NonNullable<Awaited<ReturnType<typeof getStudioAuthStatus>>>
+export type GetStudioAuthStatusQueryError = ErrorType<void>
+
+
+/**
+ * @summary Get the authenticated account's Studio access
+ */
+
+export function useGetStudioAuthStatus<TData = Awaited<ReturnType<typeof getStudioAuthStatus>>, TError = ErrorType<void>>(
+  options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getStudioAuthStatus>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetStudioAuthStatusQueryOptions(options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
 
 export const getGetStudioSummaryUrl = () => {
 

@@ -126,6 +126,12 @@ export interface StudioComment {
   status: string;
 }
 
+export interface StudioAuthStatus {
+  isMember: boolean;
+  /** @nullable */
+  role: string | null;
+}
+
 export interface StudioUser {
   id: string;
   name: string;
