@@ -141,15 +141,44 @@ export interface StudioUser {
   joined: string;
 }
 
+export type StudioUserInputRole = typeof StudioUserInputRole[keyof typeof StudioUserInputRole];
+
+
+export const StudioUserInputRole = {
+  Administrateur: 'Administrateur',
+  Éditeur: 'Éditeur',
+  Journaliste: 'Journaliste',
+  Modérateur: 'Modérateur',
+} as const;
+
 export interface StudioUserInput {
+  /** @minLength 1 */
   name: string;
   email: string;
-  role: string;
+  role: StudioUserInputRole;
 }
 
+export type StudioUserUpdateRole = typeof StudioUserUpdateRole[keyof typeof StudioUserUpdateRole];
+
+
+export const StudioUserUpdateRole = {
+  Administrateur: 'Administrateur',
+  Éditeur: 'Éditeur',
+  Journaliste: 'Journaliste',
+  Modérateur: 'Modérateur',
+} as const;
+
+export type StudioUserUpdateStatus = typeof StudioUserUpdateStatus[keyof typeof StudioUserUpdateStatus];
+
+
+export const StudioUserUpdateStatus = {
+  Actif: 'Actif',
+  Suspendu: 'Suspendu',
+} as const;
+
 export interface StudioUserUpdate {
-  role?: string;
-  status?: string;
+  role?: StudioUserUpdateRole;
+  status?: StudioUserUpdateStatus;
 }
 
 export interface ModerationReport {

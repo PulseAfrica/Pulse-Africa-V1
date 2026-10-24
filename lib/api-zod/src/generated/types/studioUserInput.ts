@@ -5,9 +5,11 @@
  * API specification
  * OpenAPI spec version: 0.1.0
  */
+import type { StudioUserInputRole } from './studioUserInputRole';
 
 export interface StudioUserInput {
+  /** @minLength 1 */
   name: string;
   email: string;
-  role: string;
+  role: StudioUserInputRole;
 }

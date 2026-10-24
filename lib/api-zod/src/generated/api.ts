@@ -527,10 +527,13 @@ export const ListStudioUsersResponse = zod.array(ListStudioUsersResponseItem)
 /**
  * @summary Add a Studio user invitation
  */
+
+
+
 export const InviteStudioUserBody = zod.object({
-  "name": zod.string(),
+  "name": zod.string().min(1),
   "email": zod.string(),
-  "role": zod.string()
+  "role": zod.enum(['Administrateur', 'Éditeur', 'Journaliste', 'Modérateur'])
 })
 
 export const InviteStudioUserResponse = zod.object({
@@ -551,8 +554,8 @@ export const UpdateStudioUserParams = zod.object({
 })
 
 export const UpdateStudioUserBody = zod.object({
-  "role": zod.string().optional(),
-  "status": zod.string().optional()
+  "role": zod.enum(['Administrateur', 'Éditeur', 'Journaliste', 'Modérateur']).optional(),
+  "status": zod.enum(['Actif', 'Suspendu']).optional()
 })
 
 export const UpdateStudioUserResponse = zod.object({

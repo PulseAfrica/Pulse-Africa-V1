@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
-import { getGetArticleQueryKey, getGetStudioSummaryQueryKey, getListArticlesQueryKey, useCreateStudioArticle, useDeleteStudioArticle, useListStudioArticles, useUpdateStudioArticle } from '@workspace/api-client-react';
+import { getGetArticleQueryKey, getGetStudioSummaryQueryKey, getListArticlesQueryKey, useCreateStudioArticle, useDeleteStudioArticle, useGetStudioAuthStatus, useListStudioArticles, useUpdateStudioArticle } from '@workspace/api-client-react';
 import type { Article, StudioArticleInput } from '@workspace/api-client-react';
 import { Link } from 'wouter';
 import { Button } from '@/components/ui/button';
@@ -13,6 +13,8 @@ import { StudioPageHeader, StatusBadge } from '@/components/studio/StudioPrimiti
 
 export default function StudioArticles() {
   const queryClient = useQueryClient();
+  const authStatus = useGetStudioAuthStatus();
+  const canDelete = authStatus.data?.role === 'Administrateur' || authStatus.data?.role === 'Éditeur';
   const articlesQuery = useListStudioArticles();
   const [search, setSearch] = useState('');
   const [editorOpen, setEditorOpen] = useState(false);
@@ -82,7 +84,7 @@ export default function StudioArticles() {
                   <td className="px-5 py-4 text-right"><DropdownMenu><DropdownMenuTrigger asChild><Button variant="ghost" size="icon" className="text-muted-foreground"><MoreHorizontal size={17} /></Button></DropdownMenuTrigger><DropdownMenuContent align="end">
                     <DropdownMenuItem onClick={() => openEdit(article)} className="gap-2"><Edit size={14} /> Modifier</DropdownMenuItem>
                     <DropdownMenuItem asChild className="gap-2"><Link href={`/actualites/${article.slug}`}><Eye size={14} /> Voir sur le site</Link></DropdownMenuItem>
-                    <DropdownMenuItem onClick={() => remove(article)} className="gap-2 text-destructive focus:text-destructive"><Trash2 size={14} /> Supprimer</DropdownMenuItem>
+                     {canDelete && <DropdownMenuItem onClick={() => remove(article)} className="gap-2 text-destructive focus:text-destructive"><Trash2 size={14} /> Supprimer</DropdownMenuItem>}
                   </DropdownMenuContent></DropdownMenu></td>
                 </tr>
               ))}

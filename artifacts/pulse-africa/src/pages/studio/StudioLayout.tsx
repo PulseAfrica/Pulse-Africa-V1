@@ -1,25 +1,33 @@
 import React, { useState } from 'react';
+import { useClerk, useUser } from '@clerk/react';
 import { Link, useLocation } from 'wouter';
 import { LayoutDashboard, FileText, Video, Radio, MonitorPlay, Users, MessageSquare, ShieldAlert, BarChart3, CreditCard, Settings, LogOut, Search, Bell, Menu, X, LockKeyhole } from 'lucide-react';
 
-export default function StudioLayout({ children }: { children: React.ReactNode }) {
+type StudioRole = 'Administrateur' | 'Éditeur' | 'Journaliste' | 'Modérateur';
+
+export default function StudioLayout({ children, role }: { children: React.ReactNode; role: StudioRole }) {
   const [location] = useLocation();
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  const { signOut } = useClerk();
+  const { user } = useUser();
 
   const menu = [
-    { label: 'Tableau de bord', path: '/studio', icon: LayoutDashboard },
-    { label: 'Articles', path: '/studio/articles', icon: FileText },
-    { label: 'Vidéos', path: '/studio/videos', icon: Video },
-    { label: 'Live', path: '/studio/live', icon: Radio },
-    { label: 'Émissions', path: '/studio/emissions', icon: MonitorPlay },
-    { label: 'Utilisateurs', path: '/studio/utilisateurs', icon: Users },
-    { label: 'Commentaires', path: '/studio/commentaires', icon: MessageSquare },
-    { label: 'Modération', path: '/studio/moderation', icon: ShieldAlert },
-    { label: 'Analytics', path: '/studio/analytics', icon: BarChart3 },
-    { label: 'Monétisation', path: '/studio/monetisation', icon: CreditCard },
-    { label: 'Paramètres', path: '/studio/parametres', icon: Settings },
-    { label: 'Sécurité', path: '/studio/securite', icon: LockKeyhole },
+    { label: 'Tableau de bord', path: '/studio', icon: LayoutDashboard, roles: ['Administrateur', 'Éditeur', 'Journaliste', 'Modérateur'] },
+    { label: 'Articles', path: '/studio/articles', icon: FileText, roles: ['Administrateur', 'Éditeur', 'Journaliste'] },
+    { label: 'Vidéos', path: '/studio/videos', icon: Video, roles: ['Administrateur', 'Éditeur', 'Journaliste'] },
+    { label: 'Live', path: '/studio/live', icon: Radio, roles: ['Administrateur', 'Éditeur'] },
+    { label: 'Émissions', path: '/studio/emissions', icon: MonitorPlay, roles: ['Administrateur', 'Éditeur'] },
+    { label: 'Utilisateurs', path: '/studio/utilisateurs', icon: Users, roles: ['Administrateur'] },
+    { label: 'Commentaires', path: '/studio/commentaires', icon: MessageSquare, roles: ['Administrateur', 'Modérateur'] },
+    { label: 'Modération', path: '/studio/moderation', icon: ShieldAlert, roles: ['Administrateur', 'Modérateur'] },
+    { label: 'Analytics', path: '/studio/analytics', icon: BarChart3, roles: ['Administrateur', 'Éditeur'] },
+    { label: 'Monétisation', path: '/studio/monetisation', icon: CreditCard, roles: ['Administrateur'] },
+    { label: 'Paramètres', path: '/studio/parametres', icon: Settings, roles: ['Administrateur'] },
+    { label: 'Sécurité', path: '/studio/securite', icon: LockKeyhole, roles: ['Administrateur'] },
   ];
+  const visibleMenu = menu.filter((item) => item.roles.includes(role));
+  const displayName = user?.fullName || user?.primaryEmailAddress?.emailAddress || 'Compte Studio';
+  const avatarLabel = displayName.trim().slice(0, 1).toUpperCase() || 'P';
 
   return (
       <div className="flex min-h-screen w-full min-w-0 bg-black text-foreground">
@@ -34,7 +42,7 @@ export default function StudioLayout({ children }: { children: React.ReactNode }
         </div>
         
         <div className="flex-1 overflow-y-auto py-4 px-3 space-y-1">
-          {menu.map(item => (
+          {visibleMenu.map(item => (
             <Link 
               key={item.path} 
               href={item.path}
@@ -51,10 +59,14 @@ export default function StudioLayout({ children }: { children: React.ReactNode }
         </div>
 
         <div className="p-4 border-t border-border">
-          <Link href="/" className="flex items-center gap-3 px-3 py-2 rounded-md text-sm font-medium text-muted-foreground hover:bg-muted hover:text-foreground">
+          <button
+            type="button"
+            onClick={() => void signOut({ redirectUrl: '/sign-in' })}
+            className="flex w-full items-center gap-3 rounded-md px-3 py-2 text-left text-sm font-medium text-muted-foreground hover:bg-muted hover:text-foreground"
+          >
             <LogOut size={18} />
-            Quitter le Studio
-          </Link>
+            Se déconnecter
+          </button>
         </div>
       </aside>
 
@@ -77,8 +89,12 @@ export default function StudioLayout({ children }: { children: React.ReactNode }
               <Bell size={20} />
               <span className="absolute -top-1 -right-1 h-3 w-3 bg-primary rounded-full border-2 border-card"></span>
             </button>
-            <div className="h-8 w-8 rounded-full bg-primary/20 flex items-center justify-center border border-primary/50 text-sm font-bold text-primary">
-              A
+            <div
+              className="flex h-8 w-8 items-center justify-center rounded-full border border-primary/50 bg-primary/20 text-sm font-bold text-primary"
+              title={`${displayName} — ${role}`}
+              aria-label={`${displayName}, rôle ${role}`}
+            >
+              {avatarLabel}
             </div>
           </div>
         </header>

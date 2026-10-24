@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
-import { getListVideosQueryKey, useCreateStudioVideo, useDeleteStudioVideo, useListStudioVideos, useUpdateStudioVideo } from '@workspace/api-client-react';
+import { getListVideosQueryKey, useCreateStudioVideo, useDeleteStudioVideo, useGetStudioAuthStatus, useListStudioVideos, useUpdateStudioVideo } from '@workspace/api-client-react';
 import type { StudioVideoInput, Video } from '@workspace/api-client-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -11,6 +11,8 @@ import { StudioPageHeader } from '@/components/studio/StudioPrimitives';
 
 export default function StudioVideos() {
   const queryClient = useQueryClient();
+  const authStatus = useGetStudioAuthStatus();
+  const canDelete = authStatus.data?.role === 'Administrateur' || authStatus.data?.role === 'Éditeur';
   const videosQuery = useListStudioVideos();
   const [search, setSearch] = useState('');
   const [editorOpen, setEditorOpen] = useState(false);
@@ -45,7 +47,7 @@ export default function StudioVideos() {
           {videos.map((video) => (
             <div key={video.id} className="group overflow-hidden rounded-xl border border-border bg-card">
               <div className="relative aspect-video"><SafeImage src={video.thumbnailUrl} alt={video.title} className="h-full w-full object-cover" /><div className="absolute inset-0 flex items-center justify-center bg-black/40 opacity-0 transition-opacity group-hover:opacity-100"><PlayCircle size={34} className="text-white" /><span className="sr-only">Lire</span></div><div className="absolute bottom-2 right-2 rounded bg-black/80 px-2 py-1 text-xs text-white">{video.duration}</div></div>
-              <div className="space-y-3 p-5"><div><p className="text-xs font-bold uppercase tracking-wider text-primary">{video.category}</p><h2 className="mt-1 line-clamp-2 font-bold">{video.title}</h2><p className="mt-2 line-clamp-2 text-sm text-muted-foreground">{video.description}</p></div><div className="flex items-center justify-between text-xs text-muted-foreground"><span>{video.views.toLocaleString('fr-FR')} vues</span><span>{video.author}</span></div><div className="flex gap-2 border-t border-border/70 pt-3"><Button variant="outline" size="sm" className="flex-1 border-border gap-2" onClick={() => { setEditing(video); setEditorError(''); setEditorOpen(true); }}><Edit size={14} /> Modifier</Button><Button variant="outline" size="sm" className="border-destructive/30 text-destructive hover:bg-destructive/10" onClick={() => remove(video)} aria-label={`Supprimer ${video.title}`}><Trash2 size={14} /></Button></div></div>
+              <div className="space-y-3 p-5"><div><p className="text-xs font-bold uppercase tracking-wider text-primary">{video.category}</p><h2 className="mt-1 line-clamp-2 font-bold">{video.title}</h2><p className="mt-2 line-clamp-2 text-sm text-muted-foreground">{video.description}</p></div><div className="flex items-center justify-between text-xs text-muted-foreground"><span>{video.views.toLocaleString('fr-FR')} vues</span><span>{video.author}</span></div><div className="flex gap-2 border-t border-border/70 pt-3"><Button variant="outline" size="sm" className="flex-1 border-border gap-2" onClick={() => { setEditing(video); setEditorError(''); setEditorOpen(true); }}><Edit size={14} /> Modifier</Button>{canDelete && <Button variant="outline" size="sm" className="border-destructive/30 text-destructive hover:bg-destructive/10" onClick={() => remove(video)} aria-label={`Supprimer ${video.title}`}><Trash2 size={14} /></Button>}</div></div>
             </div>
           ))}
         </div>

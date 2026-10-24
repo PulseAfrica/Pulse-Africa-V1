@@ -1,5 +1,5 @@
 import { clerkClient } from "@clerk/express";
-import { and, eq, sql } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import {
   db,
   studioAdminBootstrapTable,
@@ -31,7 +31,7 @@ async function bootstrapStudioAdmin(): Promise<void> {
     throw new Error("The configured email must belong to exactly one existing, verified Clerk account.");
   }
 
-  const account = verifiedMatches[0];
+  const account = verifiedMatches[0]!;
   const displayName = [account.firstName, account.lastName].filter(Boolean).join(" ").trim() || configuredEmail;
 
   const result = await db.transaction(async (tx) => {

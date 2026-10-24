@@ -5,8 +5,10 @@
  * API specification
  * OpenAPI spec version: 0.1.0
  */
+import type { StudioUserUpdateRole } from './studioUserUpdateRole';
+import type { StudioUserUpdateStatus } from './studioUserUpdateStatus';
 
 export interface StudioUserUpdate {
-  role?: string;
-  status?: string;
+  role?: StudioUserUpdateRole;
+  status?: StudioUserUpdateStatus;
 }

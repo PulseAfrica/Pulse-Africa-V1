@@ -8,6 +8,9 @@ import { Input } from '@/components/ui/input';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { MetricCard, StudioPageHeader, StudioTable, StatusBadge } from '@/components/studio/StudioPrimitives';
 
+type StudioRole = 'Administrateur' | 'Éditeur' | 'Journaliste' | 'Modérateur';
+type EditableStatus = 'Actif' | 'Suspendu';
+
 export default function StudioUtilisateurs() {
   const queryClient = useQueryClient();
   const usersQuery = useListStudioUsers();
@@ -16,7 +19,7 @@ export default function StudioUtilisateurs() {
   const [dialogOpen, setDialogOpen] = useState(false);
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
-  const [role, setRole] = useState('Journaliste');
+  const [role, setRole] = useState<StudioRole>('Journaliste');
   const visibleUsers = users.filter((user) => `${user.name} ${user.email} ${user.role} ${user.status}`.toLowerCase().includes(search.toLowerCase()));
   const refresh = () => queryClient.invalidateQueries({ queryKey: usersQuery.queryKey });
   const invite = useInviteStudioUser({ mutation: { onSuccess: async () => { setName(''); setEmail(''); setRole('Journaliste'); setDialogOpen(false); await refresh(); } } });
@@ -26,12 +29,16 @@ export default function StudioUtilisateurs() {
     invite.mutate({ data: { name, email, role } });
   };
   const activeCount = users.filter((user) => user.status === 'Actif').length;
-  const changeStatus = (id: string, status: string) => updateUser.mutate({ id, data: { status } });
+  const changeStatus = (id: string, currentStatus: string) => {
+    const nextStatus: EditableStatus = currentStatus === 'Suspendu' ? 'Actif' : 'Suspendu';
+    if (nextStatus === 'Suspendu' && !window.confirm('Suspendre cet accès Studio ? La personne sera déconnectée du Studio.')) return;
+    updateUser.mutate({ id, data: { status: nextStatus } });
+  };
 
   return (
     <div className="space-y-6">
       <StudioPageHeader title="Utilisateurs" description="Gérez les invitations et les rôles stockés dans l’annuaire Studio." action={<Button onClick={() => setDialogOpen(true)} className="bg-primary hover:bg-primary/90"><Plus size={15} className="mr-2" /> Ajouter un accès</Button>} />
-      <div className="rounded-lg border border-gold/30 bg-gold/5 p-4 text-sm text-muted-foreground">Les invitations sont enregistrées dans Studio ; aucun courriel n’est envoyé tant qu’un service de messagerie n’est pas connecté. Les rôles ne remplacent pas encore une authentification effective.</div>
+      <div className="rounded-lg border border-primary/30 bg-primary/5 p-4 text-sm text-muted-foreground">Les invitations sont envoyées par Clerk. Un compte ne reçoit l’accès qu’après connexion avec l’adresse vérifiée et l’attribution d’un rôle Studio actif.</div>
       {usersQuery.isLoading && <div className="rounded-xl border border-border bg-card p-10 text-center text-muted-foreground">Chargement des utilisateurs...</div>}
       {usersQuery.isError && <div className="rounded-xl border border-destructive/40 bg-card p-10 text-center text-destructive">Impossible de charger les utilisateurs.</div>}
       {!usersQuery.isLoading && !usersQuery.isError && <>
@@ -62,11 +69,11 @@ export default function StudioUtilisateurs() {
       </>}
       <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
         <DialogContent className="border-border bg-card sm:max-w-lg">
-          <DialogHeader><DialogTitle>Ajouter un accès Studio</DialogTitle><DialogDescription>Enregistre une invitation dans l’annuaire. L’envoi du courriel n’est pas activé.</DialogDescription></DialogHeader>
+          <DialogHeader><DialogTitle>Ajouter un accès Studio</DialogTitle><DialogDescription>Clerk enverra une invitation à cette adresse. Les droits sont appliqués côté serveur après la vérification du compte.</DialogDescription></DialogHeader>
           <form onSubmit={submit} className="space-y-4">
             <label className="block space-y-2 text-sm font-medium">Nom complet<Input value={name} onChange={(event) => setName(event.target.value)} required minLength={2} className="bg-background" /></label>
             <label className="block space-y-2 text-sm font-medium">Adresse e-mail<Input type="email" value={email} onChange={(event) => setEmail(event.target.value)} required className="bg-background" /></label>
-            <label className="block space-y-2 text-sm font-medium">Rôle<select value={role} onChange={(event) => setRole(event.target.value)} className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm"><option>Journaliste</option><option>Éditeur</option><option>Modérateur</option><option>Administrateur</option></select></label>
+            <label className="block space-y-2 text-sm font-medium">Rôle<select value={role} onChange={(event) => setRole(event.target.value as StudioRole)} className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm"><option>Journaliste</option><option>Éditeur</option><option>Modérateur</option><option>Administrateur</option></select></label>
             {invite.isError && <p className="text-sm text-destructive">L’invitation n’a pas pu être enregistrée.</p>}
             <DialogFooter><Button type="button" variant="outline" className="border-border" onClick={() => setDialogOpen(false)}>Annuler</Button><Button type="submit" disabled={invite.isPending} className="bg-primary hover:bg-primary/90">{invite.isPending ? 'Enregistrement...' : 'Enregistrer l’accès'}</Button></DialogFooter>
           </form>

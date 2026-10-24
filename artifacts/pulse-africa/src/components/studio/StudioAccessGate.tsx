@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { useGetStudioAuthStatus } from "@workspace/api-client-react";
+import { getGetStudioAuthStatusQueryKey, useGetStudioAuthStatus } from "@workspace/api-client-react";
 import { useAuth, useClerk } from "@clerk/react";
 import { AlertCircle, LoaderCircle, LockKeyhole } from "lucide-react";
 import { Redirect, useLocation } from "wouter";
@@ -63,6 +63,7 @@ export default function StudioAccessGate({ children }: { children: ReactNode }) 
   const { signOut } = useClerk();
   const statusQuery = useGetStudioAuthStatus({
     query: {
+      queryKey: getGetStudioAuthStatusQueryKey(),
       enabled: isLoaded && Boolean(isSignedIn),
       retry: false,
       refetchOnWindowFocus: false,

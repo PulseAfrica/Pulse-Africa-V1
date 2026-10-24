@@ -56,6 +56,11 @@ function stripBase(path: string): string {
 const clerkAppearance = {
   theme: shadcn,
   cssLayerName: 'clerk',
+  options: {
+    logoPlacement: 'inside' as const,
+    logoLinkUrl: basePath || '/',
+    logoImageUrl: `${window.location.origin}${basePath}/logo.svg`,
+  },
   variables: {
     colorPrimary: '#d71920',
     colorBackground: '#111113',
@@ -91,6 +96,7 @@ function SignInPage() {
         routing="path"
         path={`${basePath}/sign-in`}
         signUpUrl={`${basePath}/sign-up`}
+        forceRedirectUrl={`${basePath}/studio`}
         appearance={clerkAppearance}
       />
     </div>
@@ -108,6 +114,7 @@ function SignUpPage() {
         routing="path"
         path={`${basePath}/sign-up`}
         signInUrl={`${basePath}/sign-in`}
+        forceRedirectUrl={`${basePath}/studio`}
         appearance={clerkAppearance}
       />
     </div>
@@ -210,6 +217,20 @@ function ClerkProviderWithRoutes() {
       appearance={clerkAppearance}
       signInUrl={`${basePath}/sign-in`}
       signUpUrl={`${basePath}/sign-up`}
+      localization={{
+        signIn: {
+          start: {
+            title: 'Connexion au Studio',
+            subtitle: 'Accédez à votre espace éditorial sécurisé.',
+          },
+        },
+        signUp: {
+          start: {
+            title: 'Créer une identité Studio',
+            subtitle: 'Les droits Studio sont accordés séparément.',
+          },
+        },
+      }}
       routerPush={routerPush}
       routerReplace={routerReplace}
     >
