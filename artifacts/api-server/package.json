@@ -9,6 +9,7 @@
     "start": "node --enable-source-maps ./dist/index.mjs",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "test": "tsx --test src/lib/studioPermissions.test.ts",
+    "test:auth-smoke": "NODE_ENV=development tsx src/scripts/studioAuthSmoke.ts",
     "studio:bootstrap-admin": "tsx src/scripts/bootstrapStudioAdmin.ts"
   },
   "dependencies": {

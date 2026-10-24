@@ -1,6 +1,6 @@
 import { Router, type IRouter } from "express";
 import { clerkClient } from "@clerk/express";
-import { and, asc, desc, eq, isNull, ne, sql } from "drizzle-orm";
+import { and, asc, desc, eq, isNotNull, isNull, ne, sql } from "drizzle-orm";
 import { db, articlesTable, commentsTable, moderationReportsTable, monetizationPlansTable, showsTable, studioSettingsTable, studioUsersTable, analyticsDailyTable, videosTable } from "@workspace/db";
 import {
   CreateStudioArticleBody,
@@ -142,6 +142,10 @@ function validHttpUrl(value: string): boolean {
   } catch {
     return false;
   }
+}
+
+function validEmail(value: string): boolean {
+  return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value);
 }
 
 function relativeTime(value: Date): string {
@@ -475,6 +479,7 @@ router.post("/studio/users", requireStudioPermission("users:manage"), async (req
     !parsed.success ||
     !parsed.data.name.trim() ||
     !parsed.data.email.trim() ||
+    !validEmail(parsed.data.email.trim()) ||
     !isStudioRole(parsed.data.role)
   ) {
     res.status(400).json({ error: "Nom, email et rôle sont requis." });
@@ -564,7 +569,13 @@ router.patch("/studio/users/:id", requireStudioPermission("users:manage"), async
       const [{ count }] = await tx
         .select({ count: sql<number>`count(*)` })
         .from(studioUsersTable)
-        .where(and(eq(studioUsersTable.role, "Administrateur"), eq(studioUsersTable.status, "Actif")));
+        .where(
+          and(
+            eq(studioUsersTable.role, "Administrateur"),
+            eq(studioUsersTable.status, "Actif"),
+            isNotNull(studioUsersTable.clerkUserId),
+          ),
+        );
       if (Number(count) <= 1) {
         lastAdminConflict = true;
         return existing;

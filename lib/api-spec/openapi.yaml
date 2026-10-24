@@ -811,18 +811,22 @@ components:
       properties:
         name:
           type: string
+          minLength: 1
         email:
           type: string
         role:
           type: string
+          enum: [Administrateur, Éditeur, Journaliste, Modérateur]
       required: [name, email, role]
     StudioUserUpdate:
       type: object
       properties:
         role:
           type: string
+          enum: [Administrateur, Éditeur, Journaliste, Modérateur]
         status:
           type: string
+          enum: [Actif, Suspendu]
     ModerationReport:
       type: object
       properties:
