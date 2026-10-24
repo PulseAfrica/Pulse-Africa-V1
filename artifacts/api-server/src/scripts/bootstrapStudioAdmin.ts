@@ -7,13 +7,20 @@ import {
 } from "@workspace/db";
 import { logger } from "../lib/logger";
 
+class BootstrapError extends Error {
+  constructor(readonly code: string, message: string) {
+    super(message);
+    this.name = "BootstrapError";
+  }
+}
+
 async function bootstrapStudioAdmin(): Promise<void> {
   const configuredEmail = process.env.STUDIO_BOOTSTRAP_ADMIN_EMAIL?.trim().toLowerCase();
   if (!configuredEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(configuredEmail)) {
-    throw new Error("Configure a valid STUDIO_BOOTSTRAP_ADMIN_EMAIL before running this command.");
+    throw new BootstrapError("MISSING_OR_INVALID_EMAIL", "Configure a valid bootstrap email.");
   }
   if (!process.env.CLERK_SECRET_KEY) {
-    throw new Error("Clerk server credentials are unavailable in this environment.");
+    throw new BootstrapError("CLERK_NOT_CONFIGURED", "Clerk server credentials are unavailable.");
   }
 
   const { data: matchingUsers } = await clerkClient.users.getUserList({
@@ -28,7 +35,7 @@ async function bootstrapStudioAdmin(): Promise<void> {
     ),
   );
   if (verifiedMatches.length !== 1) {
-    throw new Error("The configured email must belong to exactly one existing, verified Clerk account.");
+    throw new BootstrapError("NO_VERIFIED_ACCOUNT", "The configured email needs one verified Clerk account.");
   }
 
   const account = verifiedMatches[0]!;
@@ -65,7 +72,7 @@ async function bootstrapStudioAdmin(): Promise<void> {
       .limit(1);
 
     if (existingMember?.clerkUserId && existingMember.clerkUserId !== account.id) {
-      throw new Error("The configured email is already linked to a different identity.");
+      throw new BootstrapError("IDENTITY_CONFLICT", "The email is linked to a different identity.");
     }
 
     if (existingMember) {
@@ -93,7 +100,7 @@ async function bootstrapStudioAdmin(): Promise<void> {
   });
 
   if (!result.claimed && !result.sameAccount) {
-    throw new Error("Initial Studio admin setup has already been claimed by another account.");
+    throw new BootstrapError("BOOTSTRAP_ALREADY_CLAIMED", "The initial setup was claimed by another account.");
   }
   if (!result.claimed) {
     logger.info("The initial Studio admin was already configured; no privileges were changed.");
@@ -105,7 +112,7 @@ async function bootstrapStudioAdmin(): Promise<void> {
 bootstrapStudioAdmin()
   .catch((error: unknown) => {
     logger.error(
-      { errorType: error instanceof Error ? error.name : "UnknownError" },
+      { errorCode: error instanceof BootstrapError ? error.code : "UNEXPECTED" },
       "Studio admin bootstrap failed. Check the configuration and verified account, then retry.",
     );
     process.exitCode = 1;
