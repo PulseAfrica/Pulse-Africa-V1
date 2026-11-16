@@ -74,13 +74,26 @@ async function runSmokeChecks(): Promise<void> {
   });
   assertStatus(privilegedMutationDenied, 403, "Role-based mutation denial");
 
+  await db
+    .update(studioUsersTable)
+    .set({ role: "Administrateur" })
+    .where(eq(studioUsersTable.id, createdMemberId));
+  const adminStatusCheck = await request("/api/studio/auth/status", jwt);
+  assertStatus(adminStatusCheck, 200, "Authorized administrator session");
+  const adminStatus = await adminStatusCheck.json() as { isMember?: boolean; role?: string | null };
+  if (!adminStatus.isMember || adminStatus.role !== "Administrateur") {
+    throw new Error("The temporary administrator role was not resolved correctly.");
+  }
+  const adminStudioCheck = await request("/api/studio/users", jwt);
+  assertStatus(adminStudioCheck, 200, "Authorized administrator route");
+
   const revokedSession = await clerkClient.sessions.revokeSession(session.id);
   if (revokedSession.status !== "revoked") {
     throw new Error("Clerk did not mark the test session as revoked.");
   }
 
   logger.info(
-    "Studio auth smoke checks passed: public API, anonymous denial, session persistence, role denial and session revocation.",
+    "Studio auth smoke checks passed: public API, anonymous denial, session persistence, member denial, administrator access and session revocation.",
   );
 }
 

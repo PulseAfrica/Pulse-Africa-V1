@@ -1,2 +1,2 @@
-- [Wouter layout routing](wouter-layout-routing.md) — keep shared public layouts on a catch-all route; an exact `/` wrapper makes secondary pages render blank.
+- [Wouter layout routing](wouter-layout-routing.md) — preserve shared public catch-alls and use `~/` to escape nested route bases.
 - [Safe identity migrations](safe-identity-migrations.md) — avoid truncation prompts when adding nullable unique identity fields to populated tables.
