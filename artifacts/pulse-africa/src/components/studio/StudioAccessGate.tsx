@@ -1,12 +1,15 @@
-import type { ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { getGetStudioAuthStatusQueryKey, useGetStudioAuthStatus } from "@workspace/api-client-react";
 import { useAuth, useClerk } from "@clerk/react";
 import { AlertCircle, LoaderCircle, LockKeyhole } from "lucide-react";
-import { Redirect, useLocation } from "wouter";
+import { Link, Redirect, useLocation } from "wouter";
 import { Button } from "@/components/ui/button";
 import StudioLayout from "@/pages/studio/StudioLayout";
 
 type StudioRole = "Administrateur" | "Éditeur" | "Journaliste" | "Modérateur";
+type LoadingStage = "session" | "membership" | null;
+
+const ACCESS_CHECK_TIMEOUT_MS = 15_000;
 
 const pagePermissions: Array<{ prefix: string; roles: StudioRole[] }> = [
   { prefix: "/articles", roles: ["Administrateur", "Éditeur", "Journaliste"] },
@@ -24,11 +27,13 @@ const pagePermissions: Array<{ prefix: string; roles: StudioRole[] }> = [
 
 function LoadingPanel({ label }: { label: string }) {
   return (
-    <div className="flex min-h-screen items-center justify-center bg-black px-4 text-sm text-muted-foreground">
-      <div className="flex items-center gap-3" role="status">
-        <LoaderCircle className="animate-spin text-primary" size={18} />
-        {label}
-      </div>
+    <div className="flex min-h-[100dvh] items-center justify-center bg-[#080808] px-4 py-8">
+      <section className="w-full max-w-sm rounded-2xl border border-white/10 bg-[#111113] p-7 text-center shadow-2xl">
+        <p className="text-xs font-bold uppercase tracking-[0.2em] text-primary">Pulse Africa Studio</p>
+        <LoaderCircle className="mx-auto mt-5 animate-spin text-primary" size={24} aria-hidden="true" />
+        <p className="mt-4 text-sm font-semibold text-foreground" role="status" aria-live="polite">{label}</p>
+        <p className="mt-2 text-xs leading-5 text-muted-foreground">La vérification protège votre espace d’administration.</p>
+      </section>
     </div>
   );
 }
@@ -61,6 +66,7 @@ export default function StudioAccessGate({ children }: { children: ReactNode }) 
   const { isLoaded, isSignedIn } = useAuth();
   const [location] = useLocation();
   const { signOut } = useClerk();
+  const [timedOutStage, setTimedOutStage] = useState<LoadingStage>(null);
   const statusQuery = useGetStudioAuthStatus({
     query: {
       queryKey: getGetStudioAuthStatusQueryKey(),
@@ -69,10 +75,57 @@ export default function StudioAccessGate({ children }: { children: ReactNode }) 
       refetchOnWindowFocus: false,
     },
   });
+  const loadingStage: LoadingStage = !isLoaded
+    ? "session"
+    : isSignedIn && statusQuery.isLoading
+      ? "membership"
+      : null;
 
-  if (!isLoaded) return <LoadingPanel label="Vérification de la session…" />;
+  useEffect(() => {
+    setTimedOutStage(null);
+    if (!loadingStage) return;
+    const timer = window.setTimeout(
+      () => setTimedOutStage(loadingStage),
+      ACCESS_CHECK_TIMEOUT_MS,
+    );
+    return () => window.clearTimeout(timer);
+  }, [loadingStage]);
+
+  if (loadingStage && timedOutStage === loadingStage) {
+    const sessionStalled = loadingStage === "session";
+    return (
+      <AccessMessage
+        title={sessionStalled ? "Connexion non vérifiée" : "Accès Studio indisponible"}
+        message={
+          sessionStalled
+            ? "Clerk n’a pas terminé la vérification de la session. Aucune donnée Studio n’a été chargée. Vérifiez la connexion réseau puis réessayez."
+            : "Le serveur n’a pas confirmé votre rôle Studio à temps. Votre accès n’est pas accordé tant que cette vérification n’a pas abouti."
+        }
+        action={
+          <>
+            <Button
+              onClick={() => sessionStalled ? window.location.reload() : void statusQuery.refetch()}
+              className="bg-primary text-white hover:bg-primary/90"
+            >
+              Réessayer
+            </Button>
+            <Button asChild variant="outline" className="border-border">
+              <Link href="~/sign-in">Ouvrir la connexion</Link>
+            </Button>
+            <Button asChild variant="outline" className="border-border">
+              <Link href="~/">Retour à l’accueil</Link>
+            </Button>
+          </>
+        }
+      />
+    );
+  }
+  if (loadingStage === "session") return <LoadingPanel label="Vérification de la session…" />;
+  if (loadingStage === "membership") return <LoadingPanel label="Vérification des accès Studio…" />;
   if (!isSignedIn) {
-    return <Redirect to={`/sign-in?redirect_url=${encodeURIComponent(location)}`} />;
+    // This guard sits inside Wouter's nested /studio router. "~" escapes that
+    // nested base; without it, /sign-in becomes /studio/sign-in.
+    return <Redirect to="~/sign-in" />;
   }
   if (statusQuery.isLoading) return <LoadingPanel label="Vérification des accès Studio…" />;
   if (statusQuery.isError) {
@@ -114,12 +167,12 @@ export default function StudioAccessGate({ children }: { children: ReactNode }) 
             >
               Se déconnecter
             </Button>
-            <a
+            <Link
               className="inline-flex h-10 items-center rounded-md px-4 text-sm font-semibold text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"
-              href="/sign-in"
+              href="~/sign-in"
             >
               Changer de compte
-            </a>
+            </Link>
           </>
         }
       />
