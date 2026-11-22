@@ -75,37 +75,105 @@ export interface CreateCommentInput {
 }
 
 export interface StudioArticleInput {
+  /**
+     * @minLength 1
+     * @maxLength 120
+     * @pattern ^[a-z0-9]+(?:-[a-z0-9]+)*$
+     */
   slug: string;
+  /**
+     * @minLength 1
+     * @maxLength 180
+     */
   title: string;
+  /**
+     * @minLength 1
+     * @maxLength 500
+     */
   excerpt: string;
-  /** @nullable */
+  /**
+     * @maxLength 50000
+     * @nullable
+     */
   content?: string | null;
+  /**
+     * @minLength 1
+     * @maxLength 80
+     */
   category: string;
+  /**
+     * @minLength 1
+     * @maxLength 120
+     */
   authorName: string;
+  /** @maxLength 2048 */
   authorAvatar: string;
   publishedAt: string;
+  /**
+     * @minimum 1
+     * @maximum 180
+     */
   readTime: number;
+  /** @maxLength 2048 */
   imageUrl: string;
   isBreaking: boolean;
   isTrending: boolean;
 }
 
 export interface StudioVideoInput {
+  /**
+     * @minLength 1
+     * @maxLength 180
+     */
   title: string;
+  /**
+     * @minLength 1
+     * @maxLength 5000
+     */
   description: string;
+  /**
+     * @minLength 1
+     * @maxLength 80
+     */
   category: string;
+  /**
+     * @maxLength 8
+     * @pattern ^[0-9]{1,2}:[0-9]{2}(:[0-9]{2})?$
+     */
   duration: string;
+  /** @maxLength 2048 */
   thumbnailUrl: string;
   publishedAt: string;
+  /**
+     * @minLength 1
+     * @maxLength 120
+     */
   author: string;
 }
 
 export interface StudioShowInput {
+  /**
+     * @minLength 1
+     * @maxLength 180
+     */
   title: string;
+  /**
+     * @minLength 1
+     * @maxLength 120
+     */
   host: string;
+  /**
+     * @minLength 1
+     * @maxLength 160
+     */
   schedule: string;
   nextEpisode: string;
+  /** @maxLength 2048 */
   coverUrl: string;
+  /**
+     * @minimum 0
+     * @maximum 2147483647
+     */
   subscribers: number;
   isLive: boolean;
 }

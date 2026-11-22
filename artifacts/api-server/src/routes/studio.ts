@@ -51,8 +51,14 @@ import {
 } from "@workspace/api-zod";
 import { requireClerkIdentity, requireStudioMembership, requireStudioPermission } from "../middlewares/studioAccess";
 import { isStudioRole } from "../lib/studioPermissions";
+import { sanitizeArticleHtml } from "../lib/sanitizeArticleHtml";
 
 const router: IRouter = Router();
+
+router.use("/studio/auth", (_req, res, next) => {
+  res.setHeader("Cache-Control", "private, no-store");
+  next();
+});
 
 router.get("/studio/auth/status", requireClerkIdentity, async (_req, res): Promise<void> => {
   const clerkUserId = res.locals.clerkUserId as string;
@@ -124,7 +130,15 @@ router.get("/studio/auth/status", requireClerkIdentity, async (_req, res): Promi
 });
 
 // Every remaining Studio API route requires a signed-in, active Studio member.
-router.use("/studio", requireStudioMembership);
+// Private responses must never be stored by browsers or shared proxies.
+router.use(
+  "/studio",
+  (_req, res, next) => {
+    res.setHeader("Cache-Control", "private, no-store");
+    next();
+  },
+  requireStudioMembership,
+);
 
 function isoDate(value: Date): string {
   return value.toISOString();
@@ -138,10 +152,19 @@ function parseDate(value: string): Date | null {
 function validHttpUrl(value: string): boolean {
   try {
     const url = new URL(value);
-    return url.protocol === "http:" || url.protocol === "https:";
+    return (url.protocol === "http:" || url.protocol === "https:") && !url.username && !url.password;
   } catch {
     return false;
   }
+}
+
+function isUniqueConstraintViolation(error: unknown): boolean {
+  return (
+    typeof error === "object" &&
+    error !== null &&
+    "code" in error &&
+    (error as { code?: unknown }).code === "23505"
+  );
 }
 
 function validEmail(value: string): boolean {
@@ -163,7 +186,7 @@ function toArticle(article: typeof articlesTable.$inferSelect) {
     slug: article.slug,
     title: article.title,
     excerpt: article.excerpt,
-    content: article.content,
+    content: sanitizeArticleHtml(article.content),
     category: article.category,
     author: { name: article.authorName, avatar: article.authorAvatar },
     publishedAt: isoDate(article.publishedAt),
@@ -192,12 +215,18 @@ function articleInput(data: {
   isTrending: boolean;
 }) {
   const publishedAt = parseDate(data.publishedAt);
-  if (!publishedAt || data.readTime < 1 || !validHttpUrl(data.authorAvatar) || !validHttpUrl(data.imageUrl)) return null;
+  if (
+    !publishedAt ||
+    !Number.isInteger(data.readTime) ||
+    data.readTime < 1 ||
+    !validHttpUrl(data.authorAvatar) ||
+    !validHttpUrl(data.imageUrl)
+  ) return null;
   return {
     slug: data.slug.trim(),
     title: data.title.trim(),
     excerpt: data.excerpt.trim(),
-    content: data.content ?? null,
+    content: sanitizeArticleHtml(data.content),
     category: data.category.trim(),
     authorName: data.authorName.trim(),
     authorAvatar: data.authorAvatar.trim(),
@@ -241,7 +270,12 @@ function showInput(data: {
   isLive: boolean;
 }) {
   const nextEpisode = parseDate(data.nextEpisode);
-  if (data.subscribers < 0 || !nextEpisode || !validHttpUrl(data.coverUrl)) return null;
+  if (
+    !Number.isInteger(data.subscribers) ||
+    data.subscribers < 0 ||
+    !nextEpisode ||
+    !validHttpUrl(data.coverUrl)
+  ) return null;
   return {
     title: data.title.trim(),
     host: data.host.trim(),
@@ -284,11 +318,19 @@ router.post("/studio/articles", requireStudioPermission("article:write"), async 
     res.status(409).json({ error: "Ce slug est déjà utilisé." });
     return;
   }
-  const [article] = await db.insert(articlesTable).values({
-    id: `article-${crypto.randomUUID()}`,
-    ...input,
-  }).returning();
-  res.status(201).json(CreateStudioArticleResponse.parse(toArticle(article)));
+  try {
+    const [article] = await db.insert(articlesTable).values({
+      id: `article-${crypto.randomUUID()}`,
+      ...input,
+    }).returning();
+    res.status(201).json(CreateStudioArticleResponse.parse(toArticle(article)));
+  } catch (error) {
+    if (isUniqueConstraintViolation(error)) {
+      res.status(409).json({ error: "Ce slug est déjà utilisé." });
+      return;
+    }
+    throw error;
+  }
 });
 
 router.patch("/studio/articles/:id", requireStudioPermission("article:write"), async (req, res): Promise<void> => {
@@ -305,7 +347,16 @@ router.patch("/studio/articles/:id", requireStudioPermission("article:write"), a
     res.status(409).json({ error: "Ce slug est déjà utilisé." });
     return;
   }
-  const [article] = await db.update(articlesTable).set(input).where(eq(articlesTable.id, params.data.id)).returning();
+  let article: typeof articlesTable.$inferSelect | undefined;
+  try {
+    [article] = await db.update(articlesTable).set(input).where(eq(articlesTable.id, params.data.id)).returning();
+  } catch (error) {
+    if (isUniqueConstraintViolation(error)) {
+      res.status(409).json({ error: "Ce slug est déjà utilisé." });
+      return;
+    }
+    throw error;
+  }
   if (!article) {
     res.status(404).json({ error: "Article not found" });
     return;

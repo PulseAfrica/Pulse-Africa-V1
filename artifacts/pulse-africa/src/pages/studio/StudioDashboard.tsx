@@ -20,7 +20,7 @@ export default function StudioDashboard() {
       <StudioPageHeader title="Vue d’ensemble" description="Une vue fiable des contenus et des données réellement disponibles." />
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <MetricCard label="Vues des articles" value={summary.totalViews.toLocaleString('fr-FR')} detail="Total enregistré sur les articles" icon={Eye} tone="red" />
-        <MetricCard label="Abonnés Premium" value={summary.premiumSubscribers.toLocaleString('fr-FR')} detail="Aucun fournisseur de paiement connecté" icon={Users} tone="gold" />
+        <MetricCard label="Abonnés Premium" value="—" detail="Aucun fournisseur de paiement connecté" icon={Users} tone="gold" />
         <MetricCard label="Articles publiés" value={summary.publishedArticles.toLocaleString('fr-FR')} detail="Contenus actuellement en base" icon={FileText} tone="green" />
         <MetricCard label="Revenus récurrents" value="—" detail="Disponible après connexion des paiements" icon={CreditCard} tone="default" />
       </div>

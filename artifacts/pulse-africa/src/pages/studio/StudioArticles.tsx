@@ -10,6 +10,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 import SafeImage from '@/components/content/SafeImage';
 import StudioContentDialog from '@/components/studio/StudioContentDialog';
 import { StudioPageHeader, StatusBadge } from '@/components/studio/StudioPrimitives';
+import { apiErrorMessage } from '@/components/studio/apiErrorMessage';
 
 export default function StudioArticles() {
   const queryClient = useQueryClient();
@@ -31,9 +32,9 @@ export default function StudioArticles() {
       ...slugs.filter((slug): slug is string => Boolean(slug)).map((slug) => queryClient.invalidateQueries({ queryKey: getGetArticleQueryKey(slug) })),
     ]);
   };
-  const createArticle = useCreateStudioArticle({ mutation: { onSuccess: async (article) => { setEditorOpen(false); setEditorError(''); await refresh(article.slug); }, onError: () => setEditorError('La création a échoué. Vérifiez les champs et l’unicité du slug.') } });
-  const updateArticle = useUpdateStudioArticle({ mutation: { onSuccess: async (article) => { setEditorOpen(false); setEditing(undefined); setEditorError(''); await refresh(article.slug, editing?.slug); }, onError: () => setEditorError('La modification a échoué. Vérifiez les champs et l’unicité du slug.') } });
-  const deleteArticle = useDeleteStudioArticle({ mutation: { onSuccess: () => refresh(), onError: () => setEditorError('La suppression a échoué. Réessayez.') } });
+  const createArticle = useCreateStudioArticle({ mutation: { onSuccess: async (article) => { setEditorOpen(false); setEditorError(''); await refresh(article.slug); }, onError: (error) => setEditorError(apiErrorMessage(error, 'La création a échoué. Vérifiez les champs et réessayez.')) } });
+  const updateArticle = useUpdateStudioArticle({ mutation: { onSuccess: async (article) => { setEditorOpen(false); setEditing(undefined); setEditorError(''); await refresh(article.slug, editing?.slug); }, onError: (error) => setEditorError(apiErrorMessage(error, 'La modification a échoué. Vérifiez les champs et réessayez.')) } });
+  const deleteArticle = useDeleteStudioArticle({ mutation: { onSuccess: async () => { setEditorError(''); await refresh(); }, onError: (error) => setEditorError(apiErrorMessage(error, 'La suppression a échoué. Réessayez.')) } });
   const pending = createArticle.isPending || updateArticle.isPending;
 
   const save = (value: StudioArticleInput) => {
@@ -65,10 +66,10 @@ export default function StudioArticles() {
         <p className="text-sm text-muted-foreground">{visibleArticles.length} article{visibleArticles.length !== 1 ? 's' : ''}</p>
       </div>
       {articlesQuery.isLoading && <div className="rounded-xl border border-border bg-card p-10 text-center text-muted-foreground">Chargement des articles...</div>}
-      {articlesQuery.isError && <div className="rounded-xl border border-destructive/40 bg-card p-10 text-center text-destructive">Impossible de charger les articles.</div>}
+      {articlesQuery.isError && <div className="flex flex-col items-center gap-3 rounded-xl border border-destructive/40 bg-card p-10 text-center text-destructive" role="alert"><p>Impossible de charger les articles.</p><Button variant="outline" className="border-border" onClick={() => void articlesQuery.refetch()}>Réessayer</Button></div>}
       {!articlesQuery.isLoading && !articlesQuery.isError && visibleArticles.length === 0 && <div className="rounded-xl border border-dashed border-border bg-card p-10 text-center text-muted-foreground">Aucun article ne correspond à cette recherche.</div>}
       {!articlesQuery.isLoading && !articlesQuery.isError && visibleArticles.length > 0 && (
-        <div className="overflow-x-auto rounded-xl border border-border bg-card">
+         <div className="overflow-x-auto rounded-xl border border-border bg-card" role="region" aria-label="Liste des articles" tabIndex={0}>
           <table className="w-full min-w-[850px] text-left text-sm">
             <thead className="border-b border-border bg-muted/40 text-xs uppercase tracking-wider text-muted-foreground"><tr>
               <th className="px-5 py-4">Article</th><th className="px-5 py-4">Auteur</th><th className="px-5 py-4">Catégorie</th><th className="px-5 py-4">Statut</th><th className="px-5 py-4">Vues</th><th className="px-5 py-4 text-right">Actions</th>
@@ -81,10 +82,10 @@ export default function StudioArticles() {
                   <td className="px-5 py-4"><span className="rounded bg-muted px-2 py-1 text-xs">{article.category}</span></td>
                   <td className="px-5 py-4"><StatusBadge status={article.isBreaking ? 'À la une' : 'Publié'} /></td>
                   <td className="px-5 py-4 text-muted-foreground">{article.views.toLocaleString('fr-FR')}</td>
-                  <td className="px-5 py-4 text-right"><DropdownMenu><DropdownMenuTrigger asChild><Button variant="ghost" size="icon" className="text-muted-foreground"><MoreHorizontal size={17} /></Button></DropdownMenuTrigger><DropdownMenuContent align="end">
+                  <td className="px-5 py-4 text-right"><DropdownMenu><DropdownMenuTrigger asChild><Button variant="ghost" size="icon" className="text-muted-foreground" aria-label={`Actions pour ${article.title}`}><MoreHorizontal size={17} /></Button></DropdownMenuTrigger><DropdownMenuContent align="end">
                     <DropdownMenuItem onClick={() => openEdit(article)} className="gap-2"><Edit size={14} /> Modifier</DropdownMenuItem>
                     <DropdownMenuItem asChild className="gap-2"><Link href={`~/actualites/${article.slug}`}><Eye size={14} /> Voir sur le site</Link></DropdownMenuItem>
-                     {canDelete && <DropdownMenuItem onClick={() => remove(article)} className="gap-2 text-destructive focus:text-destructive"><Trash2 size={14} /> Supprimer</DropdownMenuItem>}
+                      {canDelete && <DropdownMenuItem disabled={deleteArticle.isPending} onClick={() => remove(article)} className="gap-2 text-destructive focus:text-destructive"><Trash2 size={14} /> {deleteArticle.isPending ? 'Suppression...' : 'Supprimer'}</DropdownMenuItem>}
                   </DropdownMenuContent></DropdownMenu></td>
                 </tr>
               ))}
@@ -92,7 +93,7 @@ export default function StudioArticles() {
           </table>
         </div>
       )}
-      {(createArticle.isError || updateArticle.isError || deleteArticle.isError) && <p className="text-sm text-destructive">{editorError || 'Une opération Studio a échoué. Vérifiez les champs et réessayez.'}</p>}
+      {(createArticle.isError || updateArticle.isError || deleteArticle.isError) && <p className="text-sm text-destructive" role="alert" aria-live="assertive">{editorError || 'Une opération Studio a échoué. Vérifiez les champs et réessayez.'}</p>}
       <StudioContentDialog kind="article" record={editing} open={editorOpen} pending={pending} error={editorError} onOpenChange={setEditorOpen} onSubmit={(value) => save(value as StudioArticleInput)} />
     </div>
   );
