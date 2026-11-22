@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import type { Article, Show, StudioArticleInput, StudioShowInput, StudioVideoInput, Video } from '@workspace/api-client-react';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
@@ -35,9 +35,15 @@ export default function StudioContentDialog({
   onSubmit: (value: ContentInput) => void;
 }) {
   const [form, setForm] = useState<FormState>({});
+  const [validationError, setValidationError] = useState('');
+  const submittingRef = useRef(false);
 
   useEffect(() => {
-    if (!open) return;
+    if (!open) {
+      submittingRef.current = false;
+      return;
+    }
+    setValidationError('');
     if (kind === 'article') {
       const article = record as Article | undefined;
       setForm({
@@ -79,12 +85,31 @@ export default function StudioContentDialog({
     }
   }, [kind, open, record]);
 
+  useEffect(() => {
+    if (!pending) submittingRef.current = false;
+  }, [pending]);
+
   const set = (key: string, value: string | number | boolean) => setForm((current) => ({ ...current, [key]: value }));
   const value = (key: string) => form[key] ?? '';
   const submit = (event: React.FormEvent) => {
     event.preventDefault();
+    if (pending || submittingRef.current) return;
+    setValidationError('');
+
+    const dateAsIso = (key: string, label: string): string | null => {
+      const date = new Date(String(value(key)));
+      if (Number.isNaN(date.getTime())) {
+        setValidationError(`La date « ${label} » est invalide.`);
+        return null;
+      }
+      return date.toISOString();
+    };
+
+    let input: ContentInput;
     if (kind === 'article') {
-      onSubmit({
+      const publishedAt = dateAsIso('publishedAt', 'Publication');
+      if (!publishedAt) return;
+      input = {
         slug: String(value('slug')),
         title: String(value('title')),
         excerpt: String(value('excerpt')),
@@ -92,32 +117,44 @@ export default function StudioContentDialog({
         category: String(value('category')),
         authorName: String(value('authorName')),
         authorAvatar: String(value('authorAvatar')),
-        publishedAt: new Date(String(value('publishedAt'))).toISOString(),
+        publishedAt,
         readTime: Number(value('readTime')),
         imageUrl: String(value('imageUrl')),
         isBreaking: Boolean(value('isBreaking')),
         isTrending: Boolean(value('isTrending')),
-      });
+      };
     } else if (kind === 'video') {
-      onSubmit({
+      const publishedAt = dateAsIso('publishedAt', 'Publication');
+      if (!publishedAt) return;
+      input = {
         title: String(value('title')),
         description: String(value('description')),
         category: String(value('category')),
         duration: String(value('duration')),
         thumbnailUrl: String(value('thumbnailUrl')),
-        publishedAt: new Date(String(value('publishedAt'))).toISOString(),
+        publishedAt,
         author: String(value('author')),
-      });
+      };
     } else {
-      onSubmit({
+      const nextEpisode = dateAsIso('nextEpisode', 'Prochain épisode');
+      if (!nextEpisode) return;
+      input = {
         title: String(value('title')),
         host: String(value('host')),
         schedule: String(value('schedule')),
-        nextEpisode: new Date(String(value('nextEpisode'))).toISOString(),
+        nextEpisode,
         coverUrl: String(value('coverUrl')),
         subscribers: Number(value('subscribers')),
         isLive: Boolean(value('isLive')),
-      });
+      };
+    }
+
+    submittingRef.current = true;
+    try {
+      onSubmit(input);
+    } catch {
+      submittingRef.current = false;
+      setValidationError("L’enregistrement n’a pas pu démarrer. Réessayez.");
     }
   };
 
@@ -130,7 +167,10 @@ export default function StudioContentDialog({
   );
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
+      <Dialog open={open} onOpenChange={(nextOpen) => {
+        if (!nextOpen && pending) return;
+        onOpenChange(nextOpen);
+      }}>
       <DialogContent className="max-h-[90vh] overflow-y-auto border-border bg-card sm:max-w-2xl">
         <DialogHeader>
           <DialogTitle>{title}</DialogTitle>
@@ -140,17 +180,17 @@ export default function StudioContentDialog({
           {kind === 'article' && (
             <>
               <div className="grid gap-4 sm:grid-cols-2">
-                {textField('title', 'Titre')}
-                {textField('slug', 'Slug')}
-                {textField('category', 'Catégorie')}
-                {textField('authorName', 'Auteur')}
-                {textField('authorAvatar', 'Avatar auteur', { type: 'url' })}
-                {textField('imageUrl', 'Image principale', { type: 'url' })}
+                {textField('title', 'Titre', { maxLength: 180 })}
+                {textField('slug', 'Slug', { minLength: 1, maxLength: 120, pattern: '[a-z0-9]+(?:-[a-z0-9]+)*', placeholder: 'actualite-locale' })}
+                {textField('category', 'Catégorie', { maxLength: 80 })}
+                {textField('authorName', 'Auteur', { maxLength: 120 })}
+                {textField('authorAvatar', 'Avatar auteur', { type: 'url', maxLength: 2048 })}
+                {textField('imageUrl', 'Image principale', { type: 'url', maxLength: 2048 })}
                 {textField('publishedAt', 'Publication', { type: 'datetime-local' })}
-                {textField('readTime', 'Temps de lecture (minutes)', { type: 'number', min: 1 })}
+                {textField('readTime', 'Temps de lecture (minutes)', { type: 'number', min: 1, max: 180, step: 1 })}
               </div>
-              <label className="space-y-2 text-sm font-medium">Extrait<Textarea value={String(value('excerpt'))} onChange={(event) => set('excerpt', event.target.value)} className="bg-background" required /></label>
-              <label className="space-y-2 text-sm font-medium">Contenu HTML<Textarea value={String(value('content'))} onChange={(event) => set('content', event.target.value)} className="min-h-32 bg-background" /></label>
+              <label className="space-y-2 text-sm font-medium">Extrait<Textarea maxLength={500} value={String(value('excerpt'))} onChange={(event) => set('excerpt', event.target.value)} className="bg-background" required /></label>
+              <label className="space-y-2 text-sm font-medium">Contenu HTML<Textarea maxLength={50000} value={String(value('content'))} onChange={(event) => set('content', event.target.value)} className="min-h-32 bg-background" /></label>
               <div className="flex flex-wrap gap-5 text-sm">
                 <label className="flex items-center gap-2"><input type="checkbox" checked={Boolean(value('isBreaking'))} onChange={(event) => set('isBreaking', event.target.checked)} className="accent-red-700" /> À la une</label>
                 <label className="flex items-center gap-2"><input type="checkbox" checked={Boolean(value('isTrending'))} onChange={(event) => set('isTrending', event.target.checked)} className="accent-red-700" /> Tendance</label>
@@ -160,30 +200,30 @@ export default function StudioContentDialog({
           {kind === 'video' && (
             <>
               <div className="grid gap-4 sm:grid-cols-2">
-                {textField('title', 'Titre')}
-                {textField('category', 'Catégorie')}
+                {textField('title', 'Titre', { maxLength: 180 })}
+                {textField('category', 'Catégorie', { maxLength: 80 })}
                 {textField('duration', 'Durée', { placeholder: '12:30' })}
-                {textField('author', 'Crédit / auteur')}
-                {textField('thumbnailUrl', 'Miniature', { type: 'url' })}
+                {textField('author', 'Crédit / auteur', { maxLength: 120 })}
+                {textField('thumbnailUrl', 'Miniature', { type: 'url', maxLength: 2048 })}
                 {textField('publishedAt', 'Publication', { type: 'datetime-local' })}
               </div>
-              <label className="space-y-2 text-sm font-medium">Description<Textarea value={String(value('description'))} onChange={(event) => set('description', event.target.value)} className="bg-background" required /></label>
+              <label className="space-y-2 text-sm font-medium">Description<Textarea maxLength={5000} value={String(value('description'))} onChange={(event) => set('description', event.target.value)} className="bg-background" required /></label>
             </>
           )}
           {kind === 'show' && (
             <div className="grid gap-4 sm:grid-cols-2">
-              {textField('title', 'Nom de l’émission')}
-              {textField('host', 'Présentateur')}
-              {textField('schedule', 'Rendez-vous')}
+              {textField('title', 'Nom de l’émission', { maxLength: 180 })}
+              {textField('host', 'Présentateur', { maxLength: 120 })}
+              {textField('schedule', 'Rendez-vous', { maxLength: 160 })}
               {textField('nextEpisode', 'Prochain épisode', { type: 'datetime-local' })}
-              {textField('coverUrl', 'Visuel', { type: 'url' })}
-              {textField('subscribers', 'Abonnés', { type: 'number', min: 0 })}
+              {textField('coverUrl', 'Visuel', { type: 'url', maxLength: 2048 })}
+              {textField('subscribers', 'Abonnés', { type: 'number', min: 0, max: 2147483647, step: 1 })}
               <label className="flex items-center gap-2 self-end pb-2 text-sm"><input type="checkbox" checked={Boolean(value('isLive'))} onChange={(event) => set('isLive', event.target.checked)} className="accent-red-700" /> En direct</label>
             </div>
           )}
-          {error && <p className="text-sm text-destructive">{error}</p>}
+          {(validationError || error) && <p className="text-sm text-destructive" role="alert" aria-live="assertive">{validationError || error}</p>}
           <DialogFooter>
-            <Button type="button" variant="outline" onClick={() => onOpenChange(false)} className="border-border">Annuler</Button>
+            <Button type="button" variant="outline" disabled={pending} onClick={() => onOpenChange(false)} className="border-border">Annuler</Button>
             <Button type="submit" disabled={pending} className="bg-primary hover:bg-primary/90">{pending ? 'Enregistrement...' : 'Enregistrer'}</Button>
           </DialogFooter>
         </form>

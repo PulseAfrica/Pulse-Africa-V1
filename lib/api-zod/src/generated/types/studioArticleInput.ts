@@ -7,16 +7,46 @@
  */
 
 export interface StudioArticleInput {
+  /**
+     * @minLength 1
+     * @maxLength 120
+     * @pattern ^[a-z0-9]+(?:-[a-z0-9]+)*$
+     */
   slug: string;
+  /**
+     * @minLength 1
+     * @maxLength 180
+     */
   title: string;
+  /**
+     * @minLength 1
+     * @maxLength 500
+     */
   excerpt: string;
-  /** @nullable */
+  /**
+     * @maxLength 50000
+     * @nullable
+     */
   content?: string | null;
+  /**
+     * @minLength 1
+     * @maxLength 80
+     */
   category: string;
+  /**
+     * @minLength 1
+     * @maxLength 120
+     */
   authorName: string;
+  /** @maxLength 2048 */
   authorAvatar: string;
-  publishedAt: string;
+  publishedAt: Date;
+  /**
+     * @minimum 1
+     * @maximum 180
+     */
   readTime: number;
+  /** @maxLength 2048 */
   imageUrl: string;
   isBreaking: boolean;
   isTrending: boolean;

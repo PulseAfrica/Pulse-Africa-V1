@@ -21,7 +21,7 @@ export default function StudioAnalytics() {
         Les vues d’articles proviennent des compteurs persistés. La collecte des visiteurs, durées de session, sources et pays n’est pas encore instrumentée ; aucune estimation n’est affichée.
       </div>
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <MetricCard label="Visiteurs suivis" value={analytics.visitors.toLocaleString('fr-FR')} detail={analytics.visitors ? 'Données enregistrées' : 'Collecte non configurée'} icon={Users} tone="red" />
+          <MetricCard label="Visiteurs suivis" value={analytics.daily.length ? analytics.visitors.toLocaleString('fr-FR') : '—'} detail={analytics.daily.length ? 'Données quotidiennes enregistrées' : 'Collecte non configurée'} icon={Users} tone="red" />
         <MetricCard label="Vues articles" value={analytics.views.toLocaleString('fr-FR')} detail="Compteurs persistés en base" icon={BarChart3} tone="gold" />
         <MetricCard label="Durée moyenne" value={analytics.averageDuration} detail="Collecte non configurée" icon={MousePointerClick} tone="green" />
         <MetricCard label="Pays actifs" value={analytics.activeCountries ? String(analytics.activeCountries) : '—'} detail="Géolocalisation non configurée" icon={Globe2} tone="default" />

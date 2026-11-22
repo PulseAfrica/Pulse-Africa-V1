@@ -217,17 +217,39 @@ export const ListStudioArticlesResponse = zod.array(ListStudioArticlesResponseIt
 /**
  * @summary Create an article from Studio
  */
+export const createStudioArticleBodySlugMax = 120;
+
+
+export const createStudioArticleBodySlugRegExp = new RegExp('^[a-z0-9]+(?:-[a-z0-9]+)*$');
+export const createStudioArticleBodyTitleMax = 180;
+
+export const createStudioArticleBodyExcerptMax = 500;
+
+export const createStudioArticleBodyContentMax = 50000;
+
+export const createStudioArticleBodyCategoryMax = 80;
+
+export const createStudioArticleBodyAuthorNameMax = 120;
+
+export const createStudioArticleBodyAuthorAvatarMax = 2048;
+
+export const createStudioArticleBodyReadTimeMax = 180;
+
+export const createStudioArticleBodyImageUrlMax = 2048;
+
+
+
 export const CreateStudioArticleBody = zod.object({
-  "slug": zod.string(),
-  "title": zod.string(),
-  "excerpt": zod.string(),
-  "content": zod.string().nullish(),
-  "category": zod.string(),
-  "authorName": zod.string(),
-  "authorAvatar": zod.string(),
-  "publishedAt": zod.string(),
-  "readTime": zod.number(),
-  "imageUrl": zod.string(),
+  "slug": zod.string().min(1).max(createStudioArticleBodySlugMax).regex(createStudioArticleBodySlugRegExp),
+  "title": zod.string().min(1).max(createStudioArticleBodyTitleMax),
+  "excerpt": zod.string().min(1).max(createStudioArticleBodyExcerptMax),
+  "content": zod.string().max(createStudioArticleBodyContentMax).nullish(),
+  "category": zod.string().min(1).max(createStudioArticleBodyCategoryMax),
+  "authorName": zod.string().min(1).max(createStudioArticleBodyAuthorNameMax),
+  "authorAvatar": zod.url().max(createStudioArticleBodyAuthorAvatarMax),
+  "publishedAt": zod.coerce.date(),
+  "readTime": zod.int().min(1).max(createStudioArticleBodyReadTimeMax),
+  "imageUrl": zod.url().max(createStudioArticleBodyImageUrlMax),
   "isBreaking": zod.boolean(),
   "isTrending": zod.boolean()
 })
@@ -261,17 +283,39 @@ export const UpdateStudioArticleParams = zod.object({
   "id": zod.coerce.string()
 })
 
+export const updateStudioArticleBodySlugMax = 120;
+
+
+export const updateStudioArticleBodySlugRegExp = new RegExp('^[a-z0-9]+(?:-[a-z0-9]+)*$');
+export const updateStudioArticleBodyTitleMax = 180;
+
+export const updateStudioArticleBodyExcerptMax = 500;
+
+export const updateStudioArticleBodyContentMax = 50000;
+
+export const updateStudioArticleBodyCategoryMax = 80;
+
+export const updateStudioArticleBodyAuthorNameMax = 120;
+
+export const updateStudioArticleBodyAuthorAvatarMax = 2048;
+
+export const updateStudioArticleBodyReadTimeMax = 180;
+
+export const updateStudioArticleBodyImageUrlMax = 2048;
+
+
+
 export const UpdateStudioArticleBody = zod.object({
-  "slug": zod.string(),
-  "title": zod.string(),
-  "excerpt": zod.string(),
-  "content": zod.string().nullish(),
-  "category": zod.string(),
-  "authorName": zod.string(),
-  "authorAvatar": zod.string(),
-  "publishedAt": zod.string(),
-  "readTime": zod.number(),
-  "imageUrl": zod.string(),
+  "slug": zod.string().min(1).max(updateStudioArticleBodySlugMax).regex(updateStudioArticleBodySlugRegExp),
+  "title": zod.string().min(1).max(updateStudioArticleBodyTitleMax),
+  "excerpt": zod.string().min(1).max(updateStudioArticleBodyExcerptMax),
+  "content": zod.string().max(updateStudioArticleBodyContentMax).nullish(),
+  "category": zod.string().min(1).max(updateStudioArticleBodyCategoryMax),
+  "authorName": zod.string().min(1).max(updateStudioArticleBodyAuthorNameMax),
+  "authorAvatar": zod.url().max(updateStudioArticleBodyAuthorAvatarMax),
+  "publishedAt": zod.coerce.date(),
+  "readTime": zod.int().min(1).max(updateStudioArticleBodyReadTimeMax),
+  "imageUrl": zod.url().max(updateStudioArticleBodyImageUrlMax),
   "isBreaking": zod.boolean(),
   "isTrending": zod.boolean()
 })
@@ -328,14 +372,30 @@ export const ListStudioVideosResponse = zod.array(ListStudioVideosResponseItem)
 /**
  * @summary Create a video from Studio
  */
+export const createStudioVideoBodyTitleMax = 180;
+
+export const createStudioVideoBodyDescriptionMax = 5000;
+
+export const createStudioVideoBodyCategoryMax = 80;
+
+export const createStudioVideoBodyDurationMax = 8;
+
+
+export const createStudioVideoBodyDurationRegExp = new RegExp('^[0-9]{1,2}:[0-9]{2}(:[0-9]{2})?$');
+export const createStudioVideoBodyThumbnailUrlMax = 2048;
+
+export const createStudioVideoBodyAuthorMax = 120;
+
+
+
 export const CreateStudioVideoBody = zod.object({
-  "title": zod.string(),
-  "description": zod.string(),
-  "category": zod.string(),
-  "duration": zod.string(),
-  "thumbnailUrl": zod.string(),
-  "publishedAt": zod.string(),
-  "author": zod.string()
+  "title": zod.string().min(1).max(createStudioVideoBodyTitleMax),
+  "description": zod.string().min(1).max(createStudioVideoBodyDescriptionMax),
+  "category": zod.string().min(1).max(createStudioVideoBodyCategoryMax),
+  "duration": zod.string().max(createStudioVideoBodyDurationMax).regex(createStudioVideoBodyDurationRegExp),
+  "thumbnailUrl": zod.url().max(createStudioVideoBodyThumbnailUrlMax),
+  "publishedAt": zod.coerce.date(),
+  "author": zod.string().min(1).max(createStudioVideoBodyAuthorMax)
 })
 
 export const CreateStudioVideoResponse = zod.object({
@@ -358,14 +418,30 @@ export const UpdateStudioVideoParams = zod.object({
   "id": zod.coerce.string()
 })
 
+export const updateStudioVideoBodyTitleMax = 180;
+
+export const updateStudioVideoBodyDescriptionMax = 5000;
+
+export const updateStudioVideoBodyCategoryMax = 80;
+
+export const updateStudioVideoBodyDurationMax = 8;
+
+
+export const updateStudioVideoBodyDurationRegExp = new RegExp('^[0-9]{1,2}:[0-9]{2}(:[0-9]{2})?$');
+export const updateStudioVideoBodyThumbnailUrlMax = 2048;
+
+export const updateStudioVideoBodyAuthorMax = 120;
+
+
+
 export const UpdateStudioVideoBody = zod.object({
-  "title": zod.string(),
-  "description": zod.string(),
-  "category": zod.string(),
-  "duration": zod.string(),
-  "thumbnailUrl": zod.string(),
-  "publishedAt": zod.string(),
-  "author": zod.string()
+  "title": zod.string().min(1).max(updateStudioVideoBodyTitleMax),
+  "description": zod.string().min(1).max(updateStudioVideoBodyDescriptionMax),
+  "category": zod.string().min(1).max(updateStudioVideoBodyCategoryMax),
+  "duration": zod.string().max(updateStudioVideoBodyDurationMax).regex(updateStudioVideoBodyDurationRegExp),
+  "thumbnailUrl": zod.url().max(updateStudioVideoBodyThumbnailUrlMax),
+  "publishedAt": zod.coerce.date(),
+  "author": zod.string().min(1).max(updateStudioVideoBodyAuthorMax)
 })
 
 export const UpdateStudioVideoResponse = zod.object({
@@ -410,13 +486,26 @@ export const ListStudioShowsResponse = zod.array(ListStudioShowsResponseItem)
 /**
  * @summary Create a show from Studio
  */
+export const createStudioShowBodyTitleMax = 180;
+
+export const createStudioShowBodyHostMax = 120;
+
+export const createStudioShowBodyScheduleMax = 160;
+
+export const createStudioShowBodyCoverUrlMax = 2048;
+
+export const createStudioShowBodySubscribersMin = 0;
+export const createStudioShowBodySubscribersMax = 2147483647;
+
+
+
 export const CreateStudioShowBody = zod.object({
-  "title": zod.string(),
-  "host": zod.string(),
-  "schedule": zod.string(),
-  "nextEpisode": zod.string(),
-  "coverUrl": zod.string(),
-  "subscribers": zod.number(),
+  "title": zod.string().min(1).max(createStudioShowBodyTitleMax),
+  "host": zod.string().min(1).max(createStudioShowBodyHostMax),
+  "schedule": zod.string().min(1).max(createStudioShowBodyScheduleMax),
+  "nextEpisode": zod.coerce.date(),
+  "coverUrl": zod.url().max(createStudioShowBodyCoverUrlMax),
+  "subscribers": zod.int().min(createStudioShowBodySubscribersMin).max(createStudioShowBodySubscribersMax),
   "isLive": zod.boolean()
 })
 
@@ -439,13 +528,26 @@ export const UpdateStudioShowParams = zod.object({
   "id": zod.coerce.string()
 })
 
+export const updateStudioShowBodyTitleMax = 180;
+
+export const updateStudioShowBodyHostMax = 120;
+
+export const updateStudioShowBodyScheduleMax = 160;
+
+export const updateStudioShowBodyCoverUrlMax = 2048;
+
+export const updateStudioShowBodySubscribersMin = 0;
+export const updateStudioShowBodySubscribersMax = 2147483647;
+
+
+
 export const UpdateStudioShowBody = zod.object({
-  "title": zod.string(),
-  "host": zod.string(),
-  "schedule": zod.string(),
-  "nextEpisode": zod.string(),
-  "coverUrl": zod.string(),
-  "subscribers": zod.number(),
+  "title": zod.string().min(1).max(updateStudioShowBodyTitleMax),
+  "host": zod.string().min(1).max(updateStudioShowBodyHostMax),
+  "schedule": zod.string().min(1).max(updateStudioShowBodyScheduleMax),
+  "nextEpisode": zod.coerce.date(),
+  "coverUrl": zod.url().max(updateStudioShowBodyCoverUrlMax),
+  "subscribers": zod.int().min(updateStudioShowBodySubscribersMin).max(updateStudioShowBodySubscribersMax),
   "isLive": zod.boolean()
 })
 

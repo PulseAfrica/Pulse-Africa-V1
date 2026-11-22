@@ -7,11 +7,28 @@
  */
 
 export interface StudioShowInput {
+  /**
+     * @minLength 1
+     * @maxLength 180
+     */
   title: string;
+  /**
+     * @minLength 1
+     * @maxLength 120
+     */
   host: string;
+  /**
+     * @minLength 1
+     * @maxLength 160
+     */
   schedule: string;
-  nextEpisode: string;
+  nextEpisode: Date;
+  /** @maxLength 2048 */
   coverUrl: string;
+  /**
+     * @minimum 0
+     * @maximum 2147483647
+     */
   subscribers: number;
   isLive: boolean;
 }

@@ -12,6 +12,7 @@ import {
   ListShowsResponse,
   ListVideosResponse,
 } from "@workspace/api-zod";
+import { sanitizeArticleHtml } from "../lib/sanitizeArticleHtml";
 
 const router: IRouter = Router();
 
@@ -34,7 +35,7 @@ function toArticle(article: typeof articlesTable.$inferSelect) {
     slug: article.slug,
     title: article.title,
     excerpt: article.excerpt,
-    content: article.content,
+    content: sanitizeArticleHtml(article.content),
     category: article.category,
     author: { name: article.authorName, avatar: article.authorAvatar },
     publishedAt: isoDate(article.publishedAt),

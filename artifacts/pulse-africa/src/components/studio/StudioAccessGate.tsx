@@ -5,25 +5,10 @@ import { AlertCircle, LoaderCircle, LockKeyhole } from "lucide-react";
 import { Link, Redirect, useLocation } from "wouter";
 import { Button } from "@/components/ui/button";
 import StudioLayout from "@/pages/studio/StudioLayout";
-
-type StudioRole = "Administrateur" | "Éditeur" | "Journaliste" | "Modérateur";
+import { STUDIO_SECTIONS, type StudioRole } from "@/pages/studio/studioRoutes";
 type LoadingStage = "session" | "membership" | null;
 
 const ACCESS_CHECK_TIMEOUT_MS = 15_000;
-
-const pagePermissions: Array<{ prefix: string; roles: StudioRole[] }> = [
-  { prefix: "/articles", roles: ["Administrateur", "Éditeur", "Journaliste"] },
-  { prefix: "/videos", roles: ["Administrateur", "Éditeur", "Journaliste"] },
-  { prefix: "/live", roles: ["Administrateur", "Éditeur"] },
-  { prefix: "/emissions", roles: ["Administrateur", "Éditeur"] },
-  { prefix: "/utilisateurs", roles: ["Administrateur"] },
-  { prefix: "/commentaires", roles: ["Administrateur", "Modérateur"] },
-  { prefix: "/moderation", roles: ["Administrateur", "Modérateur"] },
-  { prefix: "/analytics", roles: ["Administrateur", "Éditeur"] },
-  { prefix: "/monetisation", roles: ["Administrateur"] },
-  { prefix: "/parametres", roles: ["Administrateur"] },
-  { prefix: "/securite", roles: ["Administrateur"] },
-];
 
 function LoadingPanel({ label }: { label: string }) {
   return (
@@ -180,7 +165,7 @@ export default function StudioAccessGate({ children }: { children: ReactNode }) 
   }
 
   const studioPath = location.replace(/^\/studio/, "") || "/";
-  const requiredRoles = pagePermissions.find(({ prefix }) => studioPath.startsWith(prefix))?.roles;
+  const requiredRoles = STUDIO_SECTIONS.find(({ path }) => path === studioPath)?.roles;
   if (requiredRoles && !requiredRoles.includes(role)) {
     return (
       <StudioLayout role={role}>

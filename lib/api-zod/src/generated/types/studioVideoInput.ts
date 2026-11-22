@@ -7,11 +7,32 @@
  */
 
 export interface StudioVideoInput {
+  /**
+     * @minLength 1
+     * @maxLength 180
+     */
   title: string;
+  /**
+     * @minLength 1
+     * @maxLength 5000
+     */
   description: string;
+  /**
+     * @minLength 1
+     * @maxLength 80
+     */
   category: string;
+  /**
+     * @maxLength 8
+     * @pattern ^[0-9]{1,2}:[0-9]{2}(:[0-9]{2})?$
+     */
   duration: string;
+  /** @maxLength 2048 */
   thumbnailUrl: string;
-  publishedAt: string;
+  publishedAt: Date;
+  /**
+     * @minLength 1
+     * @maxLength 120
+     */
   author: string;
 }

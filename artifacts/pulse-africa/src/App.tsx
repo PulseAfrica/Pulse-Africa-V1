@@ -1,4 +1,4 @@
-import { type ReactNode, useCallback, useEffect, useRef } from 'react';
+import { type ComponentType, type ReactNode, useCallback, useEffect, useRef } from 'react';
 import { QueryClient, QueryClientProvider, useQueryClient } from '@tanstack/react-query';
 import { ClerkProvider, SignIn, SignUp, useClerk } from '@clerk/react';
 import { publishableKeyFromHost } from '@clerk/react/internal';
@@ -33,11 +33,26 @@ import StudioAnalytics from '@/pages/studio/StudioAnalytics';
 import StudioMonetisation from '@/pages/studio/StudioMonetisation';
 import StudioParametres from '@/pages/studio/StudioParametres';
 import StudioSecurite from '@/pages/studio/StudioSecurite';
+import { STUDIO_SECTIONS, type StudioSectionKey } from '@/pages/studio/studioRoutes';
 import Notifications from '@/pages/Notifications';
 import NotFound from '@/pages/not-found';
 import { PulseProvider } from '@/state/PulseProvider';
 
 const queryClient = new QueryClient();
+const studioPages: Record<StudioSectionKey, ComponentType> = {
+  dashboard: StudioDashboard,
+  articles: StudioArticles,
+  videos: StudioVideos,
+  live: StudioLive,
+  shows: StudioEmissions,
+  users: StudioUtilisateurs,
+  comments: StudioCommentaires,
+  moderation: StudioModeration,
+  analytics: StudioAnalytics,
+  monetization: StudioMonetisation,
+  settings: StudioParametres,
+  security: StudioSecurite,
+};
 const basePath = import.meta.env.BASE_URL.replace(/\/$/, '');
 const clerkPubKey = publishableKeyFromHost(
   window.location.hostname,
@@ -151,18 +166,13 @@ function Router() {
         <Route path="/studio" nest>
           <StudioAccessGate>
             <Switch>
-              <Route path="/" component={StudioDashboard} />
-              <Route path="/articles" component={StudioArticles} />
-              <Route path="/videos" component={StudioVideos} />
-              <Route path="/live" component={StudioLive} />
-              <Route path="/emissions" component={StudioEmissions} />
-              <Route path="/utilisateurs" component={StudioUtilisateurs} />
-              <Route path="/commentaires" component={StudioCommentaires} />
-              <Route path="/moderation" component={StudioModeration} />
-              <Route path="/analytics" component={StudioAnalytics} />
-              <Route path="/monetisation" component={StudioMonetisation} />
-              <Route path="/parametres" component={StudioParametres} />
-              <Route path="/securite" component={StudioSecurite} />
+              {STUDIO_SECTIONS.map((section) => (
+                <Route
+                  key={section.key}
+                  path={section.path}
+                  component={studioPages[section.key]}
+                />
+              ))}
               <Route component={NotFound} />
             </Switch>
           </StudioAccessGate>
