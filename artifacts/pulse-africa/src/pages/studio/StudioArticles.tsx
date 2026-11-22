@@ -83,7 +83,7 @@ export default function StudioArticles() {
                   <td className="px-5 py-4 text-muted-foreground">{article.views.toLocaleString('fr-FR')}</td>
                   <td className="px-5 py-4 text-right"><DropdownMenu><DropdownMenuTrigger asChild><Button variant="ghost" size="icon" className="text-muted-foreground"><MoreHorizontal size={17} /></Button></DropdownMenuTrigger><DropdownMenuContent align="end">
                     <DropdownMenuItem onClick={() => openEdit(article)} className="gap-2"><Edit size={14} /> Modifier</DropdownMenuItem>
-                    <DropdownMenuItem asChild className="gap-2"><Link href={`/actualites/${article.slug}`}><Eye size={14} /> Voir sur le site</Link></DropdownMenuItem>
+                    <DropdownMenuItem asChild className="gap-2"><Link href={`~/actualites/${article.slug}`}><Eye size={14} /> Voir sur le site</Link></DropdownMenuItem>
                      {canDelete && <DropdownMenuItem onClick={() => remove(article)} className="gap-2 text-destructive focus:text-destructive"><Trash2 size={14} /> Supprimer</DropdownMenuItem>}
                   </DropdownMenuContent></DropdownMenu></td>
                 </tr>

@@ -68,7 +68,7 @@ export default function StudioParametres() {
           </Card>
           <Card className="border-border bg-card">
             <CardHeader><CardTitle className="flex items-center gap-2"><Shield size={18} className="text-primary" /> Sécurité</CardTitle></CardHeader>
-            <CardContent className="space-y-3"><p className="text-sm text-muted-foreground">Consultez l’état actuel de la protection des accès Studio.</p><Button asChild type="button" variant="outline" className="w-full border-border gap-2"><Link href="/studio/securite"><SlidersHorizontal size={15} /> Ouvrir Sécurité</Link></Button></CardContent>
+            <CardContent className="space-y-3"><p className="text-sm text-muted-foreground">Consultez l’état actuel de la protection des accès Studio.</p><Button asChild type="button" variant="outline" className="w-full border-border gap-2"><Link href="/securite"><SlidersHorizontal size={15} /> Ouvrir Sécurité</Link></Button></CardContent>
           </Card>
         </div>
         <div className="flex flex-wrap items-center gap-3">
