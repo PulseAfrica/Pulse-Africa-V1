@@ -37,7 +37,7 @@ export default function StudioDashboard() {
           <CardHeader><CardTitle>Articles les plus consultés</CardTitle></CardHeader>
           <CardContent>
             {summary.topArticles.length ? <div className="space-y-5">{summary.topArticles.map((article) => (
-              <Link key={article.id} href={`/studio/articles`} className="flex items-center gap-3">
+              <Link key={article.id} href="/articles" className="flex items-center gap-3">
                 <div className="h-12 w-16 shrink-0 overflow-hidden rounded bg-muted"><SafeImage src={article.imageUrl} alt="" className="h-full w-full object-cover" /></div>
                 <div className="min-w-0 flex-1"><p className="truncate text-sm font-semibold">{article.title}</p><p className="mt-1 text-xs text-muted-foreground">{article.category} · {article.views.toLocaleString('fr-FR')} vues</p></div>
                 <ArrowUpRight size={15} className="text-muted-foreground" />

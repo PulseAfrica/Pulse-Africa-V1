@@ -84,8 +84,8 @@ export default function StudioSecurite() {
           <p>• L’authentification multifacteur et la politique de session doivent être configurées dans les paramètres Clerk; elles ne sont pas forcées par ce code.</p>
           <p>• Un journal d’audit persistant des changements de rôles, modération et contenu reste à ajouter.</p>
           <div className="flex flex-wrap gap-3 pt-2">
-            <Button asChild variant="outline" className="border-border"><Link href="/studio/utilisateurs">Voir l’annuaire Studio</Link></Button>
-            <Button asChild variant="outline" className="border-border"><Link href="/studio/parametres">Paramètres</Link></Button>
+            <Button asChild variant="outline" className="border-border"><Link href="/utilisateurs">Voir l’annuaire Studio</Link></Button>
+            <Button asChild variant="outline" className="border-border"><Link href="/parametres">Paramètres</Link></Button>
           </div>
         </CardContent>
       </Card>

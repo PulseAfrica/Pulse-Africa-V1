@@ -12,18 +12,18 @@ export default function StudioLayout({ children, role }: { children: React.React
   const { user } = useUser();
 
   const menu = [
-    { label: 'Tableau de bord', path: '/studio', icon: LayoutDashboard, roles: ['Administrateur', 'Éditeur', 'Journaliste', 'Modérateur'] },
-    { label: 'Articles', path: '/studio/articles', icon: FileText, roles: ['Administrateur', 'Éditeur', 'Journaliste'] },
-    { label: 'Vidéos', path: '/studio/videos', icon: Video, roles: ['Administrateur', 'Éditeur', 'Journaliste'] },
-    { label: 'Live', path: '/studio/live', icon: Radio, roles: ['Administrateur', 'Éditeur'] },
-    { label: 'Émissions', path: '/studio/emissions', icon: MonitorPlay, roles: ['Administrateur', 'Éditeur'] },
-    { label: 'Utilisateurs', path: '/studio/utilisateurs', icon: Users, roles: ['Administrateur'] },
-    { label: 'Commentaires', path: '/studio/commentaires', icon: MessageSquare, roles: ['Administrateur', 'Modérateur'] },
-    { label: 'Modération', path: '/studio/moderation', icon: ShieldAlert, roles: ['Administrateur', 'Modérateur'] },
-    { label: 'Analytics', path: '/studio/analytics', icon: BarChart3, roles: ['Administrateur', 'Éditeur'] },
-    { label: 'Monétisation', path: '/studio/monetisation', icon: CreditCard, roles: ['Administrateur'] },
-    { label: 'Paramètres', path: '/studio/parametres', icon: Settings, roles: ['Administrateur'] },
-    { label: 'Sécurité', path: '/studio/securite', icon: LockKeyhole, roles: ['Administrateur'] },
+    { label: 'Tableau de bord', path: '/', icon: LayoutDashboard, roles: ['Administrateur', 'Éditeur', 'Journaliste', 'Modérateur'] },
+    { label: 'Articles', path: '/articles', icon: FileText, roles: ['Administrateur', 'Éditeur', 'Journaliste'] },
+    { label: 'Vidéos', path: '/videos', icon: Video, roles: ['Administrateur', 'Éditeur', 'Journaliste'] },
+    { label: 'Live', path: '/live', icon: Radio, roles: ['Administrateur', 'Éditeur'] },
+    { label: 'Émissions', path: '/emissions', icon: MonitorPlay, roles: ['Administrateur', 'Éditeur'] },
+    { label: 'Utilisateurs', path: '/utilisateurs', icon: Users, roles: ['Administrateur'] },
+    { label: 'Commentaires', path: '/commentaires', icon: MessageSquare, roles: ['Administrateur', 'Modérateur'] },
+    { label: 'Modération', path: '/moderation', icon: ShieldAlert, roles: ['Administrateur', 'Modérateur'] },
+    { label: 'Analytics', path: '/analytics', icon: BarChart3, roles: ['Administrateur', 'Éditeur'] },
+    { label: 'Monétisation', path: '/monetisation', icon: CreditCard, roles: ['Administrateur'] },
+    { label: 'Paramètres', path: '/parametres', icon: Settings, roles: ['Administrateur'] },
+    { label: 'Sécurité', path: '/securite', icon: LockKeyhole, roles: ['Administrateur'] },
   ];
   const visibleMenu = menu.filter((item) => item.roles.includes(role));
   const displayName = user?.fullName || user?.primaryEmailAddress?.emailAddress || 'Compte Studio';
@@ -34,7 +34,7 @@ export default function StudioLayout({ children, role }: { children: React.React
       {/* Sidebar */}
       <aside className={`${sidebarOpen ? 'translate-x-0' : '-translate-x-full'} md:translate-x-0 w-64 border-r border-border bg-card flex flex-col fixed h-full z-30 transition-transform duration-200`}>
         <div className="h-16 flex items-center px-6 border-b border-border">
-          <Link href="/" className="flex items-center gap-2">
+          <Link href="~/" className="flex items-center gap-2">
             <span className="text-primary font-black text-xl tracking-tighter">PULSE</span>
             <span className="text-foreground font-bold text-lg tracking-tighter">STUDIO</span>
           </Link>

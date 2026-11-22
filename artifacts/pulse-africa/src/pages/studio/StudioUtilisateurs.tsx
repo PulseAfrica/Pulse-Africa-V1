@@ -49,7 +49,7 @@ export default function StudioUtilisateurs() {
         </div>
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div className="relative w-full max-w-md"><Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" /><Input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Rechercher un utilisateur..." className="bg-card pl-9" /></div>
-          <Link href="/studio/securite" className="inline-flex items-center gap-2 text-sm text-primary hover:underline"><ShieldCheck size={16} /> Voir le statut de sécurité</Link>
+          <Link href="/securite" className="inline-flex items-center gap-2 text-sm text-primary hover:underline"><ShieldCheck size={16} /> Voir le statut de sécurité</Link>
         </div>
         {visibleUsers.length === 0 ? <div className="rounded-xl border border-dashed border-border bg-card p-10 text-center text-muted-foreground">Aucun utilisateur ne correspond à cette recherche.</div> :
           <StudioTable headers={['Utilisateur', 'Rôle', 'Statut', 'Inscription', 'Accès']}>
